@@ -410,6 +410,8 @@
     }
 
     .prize {
+      display: flex;
+      flex-direction: column;
       padding: 12px;
       border-radius: 14px;
       background: #fff8dc;
@@ -420,6 +422,41 @@
       background: #e7f8e8;
       border-color: var(--green);
     }
+
+    .prize.redeemed {
+      background: #f3f1e8;
+      border-color: #d9d3c0;
+    }
+
+    button.redeem-now {
+      width: 100%;
+      margin-top: 10px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--green);
+      color: #fff;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button.redeem-now:hover { background: var(--green-dark); }
+
+    button.redeem-now:disabled {
+      background: #efe7c2;
+      color: #7a7358;
+      cursor: not-allowed;
+    }
+
+    #open-redeem.ready {
+      background: var(--green);
+      color: #fff;
+      cursor: pointer;
+    }
+
+    #open-redeem.ready:hover { background: var(--green-dark); }
 
     .prize.next {
       background: #fff;
@@ -740,7 +777,7 @@
       </section>
     </div>
 
-    <section class="prizes" aria-label="Prize list">
+    <section class="prizes" id="prize-section" aria-label="Prize list">
       <div class="prize-head">
         <h2>Prize list</h2>
         <p class="prize-note" id="prize-status">Complete tasks to move up this list. Point goals are samples for today.</p>
@@ -748,11 +785,19 @@
       <div class="prize-grid" id="prize-list"></div>
     </section>
 
-    <aside class="later">
-      <h2>Not in this build</h2>
-      <p>You can see the prizes, import the lists, and the reminder names the next task. Redeem still does not work on this page.</p>
-      <button class="ghost" type="button" disabled>Redeem prize</button>
+    <aside class="later" id="redeem-entry">
+      <h2>Redeem a prize</h2>
+      <p id="redeem-entry-copy">This opens when your points reach a prize on the list.</p>
+      <button class="ghost" id="open-redeem" type="button" disabled>Redeem prize</button>
     </aside>
+
+    <section class="prizes" id="redeem-view" hidden aria-label="Redeem prizes">
+      <div class="prize-head">
+        <h2>Redeem prizes</h2>
+        <p class="prize-note">Choose a prize you have reached. Each prize can be redeemed once.</p>
+      </div>
+      <div class="prize-grid" id="redeem-list"></div>
+    </section>
       </div>
 
       <section class="panel" id="hr-view" hidden>
@@ -772,6 +817,16 @@
               <tr><th>New joiner</th><th>Department</th><th>Commence date</th><th>Department head</th></tr>
             </thead>
             <tbody id="joiner-rows"></tbody>
+          </table>
+        </div>
+        <div class="hr-block">
+          <h2>Prize redemptions</h2>
+          <p class="hr-note" id="hr-redeem-empty">No prizes redeemed yet.</p>
+          <table class="hr-table" id="hr-redeem-table" hidden>
+            <thead>
+              <tr><th>Buddy</th><th>New joiner</th><th>Prize</th></tr>
+            </thead>
+            <tbody id="hr-redeem-rows"></tbody>
           </table>
         </div>
         <div class="hr-block">
@@ -799,6 +854,31 @@
         <button class="reminder-go" id="reminder-go" type="button">Start this task</button>
         <p class="reminder-or"><span>or leave it for later</span></p>
         <button class="reminder-later" id="reminder-later" type="button">Remind me later</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="reminder" id="buddy-redeem-pop" hidden>
+    <div class="reminder-card" role="dialog" aria-modal="true" aria-labelledby="buddy-redeem-title">
+      <div class="reminder-banner">
+        <h2 id="buddy-redeem-title">Prize redeemed</h2>
+      </div>
+      <div class="reminder-body">
+        <p class="reminder-copy" id="buddy-redeem-copy">HR will pass the prize to you shortly. Let's complete more tasks to redeem the other prizes.</p>
+        <button class="reminder-go" id="buddy-redeem-exit" type="button">Exit</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="reminder" id="hr-redeem-pop" hidden>
+    <div class="reminder-card" role="dialog" aria-modal="true" aria-labelledby="hr-redeem-title">
+      <div class="reminder-banner">
+        <h2 id="hr-redeem-title">Prize redeemed</h2>
+      </div>
+      <div class="reminder-body">
+        <p class="reminder-kicker">A buddy redeemed a prize</p>
+        <p class="reminder-copy" id="hr-redeem-copy"></p>
+        <button class="reminder-go" id="hr-redeem-confirm" type="button">Confirm</button>
       </div>
     </div>
   </div>
@@ -832,6 +912,10 @@
     ];
 
     const completed = new Set();
+    const redeemed = new Set();
+    const buddyStates = {};
+    const hrNotices = [];
+    const hrHistory = [];
     let selectedId = null;
     let total = 0;
     let photoFile = null;
@@ -874,26 +958,177 @@
       message.className = "message";
     }
 
+    function readyPrizes() {
+      return prizes.filter((prize) => total >= prize.points && !redeemed.has(prize.rank));
+    }
+
+    function saveActive() {
+      buddyStates[activeBuddy] = {
+        completed: [...completed],
+        redeemed: [...redeemed],
+        total,
+        selectedId
+      };
+    }
+
+    function loadActive() {
+      const saved = buddyStates[activeBuddy];
+      completed.clear();
+      redeemed.clear();
+      selectedId = saved ? saved.selectedId : null;
+      total = saved ? saved.total : 0;
+      if (saved) {
+        saved.completed.forEach((id) => completed.add(id));
+        saved.redeemed.forEach((rank) => redeemed.add(rank));
+      }
+      totalEl.textContent = String(total);
+    }
+
+    function resetPhoto() {
+      photoFile = null;
+      photo.value = "";
+      preview.removeAttribute("src");
+      preview.classList.remove("show");
+      photoFrame.classList.remove("has-photo");
+    }
+
+    function showBuddyHome() {
+      document.querySelector(".layout").hidden = false;
+      document.getElementById("prize-section").hidden = false;
+      document.getElementById("redeem-entry").hidden = false;
+      document.getElementById("redeem-view").hidden = true;
+    }
+
+    function renderRedeemEntry() {
+      const button = document.getElementById("open-redeem");
+      const note = document.getElementById("redeem-entry-copy");
+      const ready = readyPrizes();
+      button.disabled = ready.length === 0;
+      button.classList.toggle("ready", ready.length > 0);
+      if (ready.length) {
+        note.textContent = ready.length === 1
+          ? "You have enough points for " + ready[0].name + ". Open the redeem page to claim it."
+          : "You have enough points for " + ready.length + " prizes. Open the redeem page to claim one.";
+        return;
+      }
+      const next = prizes.slice().reverse().find((prize) => !redeemed.has(prize.rank) && prize.points > total);
+      note.textContent = next
+        ? "This opens when you reach " + next.points + " points for " + next.name + "."
+        : "You have redeemed every prize on this list.";
+    }
+
+    function renderRedeemList() {
+      const redeemList = document.getElementById("redeem-list");
+      redeemList.innerHTML = "";
+      const ordered = prizes.slice().sort((a, b) => {
+        const group = (prize) => redeemed.has(prize.rank) ? 2 : total >= prize.points ? 0 : 1;
+        return group(a) - group(b) || a.points - b.points;
+      });
+      ordered.forEach((prize) => {
+        const reached = total >= prize.points;
+        const claimed = redeemed.has(prize.rank);
+        const card = document.createElement("article");
+        card.className = "prize" + (claimed ? " redeemed" : reached ? " reached" : "");
+        const rank = document.createElement("span");
+        rank.className = "prize-rank";
+        rank.textContent = prize.rank + " prize";
+        const name = document.createElement("strong");
+        name.textContent = prize.name;
+        const need = document.createElement("span");
+        need.className = "need";
+        need.textContent = claimed ? "Redeemed" : reached ? "Ready · " + prize.points + " pts" : prize.points + " pts";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "redeem-now";
+        button.textContent = claimed ? "Redeemed" : "Redeem prize";
+        button.disabled = !reached || claimed;
+        button.addEventListener("click", () => redeemPrize(prize));
+        card.append(rank, name, need, button);
+        redeemList.appendChild(card);
+      });
+    }
+
+    function openRedeemPage() {
+      if (!readyPrizes().length) return;
+      document.querySelector(".layout").hidden = true;
+      document.getElementById("prize-section").hidden = true;
+      document.getElementById("redeem-entry").hidden = true;
+      const redeemView = document.getElementById("redeem-view");
+      redeemView.hidden = false;
+      closeReminder();
+      renderRedeemList();
+      redeemView.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function renderHrHistory() {
+      const empty = document.getElementById("hr-redeem-empty");
+      const table = document.getElementById("hr-redeem-table");
+      const rows = document.getElementById("hr-redeem-rows");
+      rows.innerHTML = "";
+      hrHistory.forEach((item) => {
+        const row = document.createElement("tr");
+        [item.buddy, item.joiner, item.rank + " · " + item.name].forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        rows.appendChild(row);
+      });
+      const hasRows = hrHistory.length > 0;
+      empty.hidden = hasRows;
+      table.hidden = !hasRows;
+    }
+
+    function showHrNotice() {
+      const notice = hrNotices[0];
+      if (!notice || document.getElementById("hr-view").hidden) return;
+      document.getElementById("hr-redeem-copy").textContent =
+        notice.buddy + " redeemed the " + notice.rank + " prize, " + notice.name + ".";
+      document.getElementById("hr-redeem-pop").hidden = false;
+    }
+
+    function redeemPrize(prize) {
+      if (total < prize.points || redeemed.has(prize.rank)) return;
+      redeemed.add(prize.rank);
+      const notice = {
+        buddy: activeBuddy,
+        joiner: activeJoiner,
+        rank: prize.rank,
+        name: prize.name
+      };
+      hrNotices.push(notice);
+      hrHistory.push(notice);
+      saveActive();
+      renderPrizes();
+      renderRedeemList();
+      renderHrHistory();
+      document.getElementById("buddy-redeem-pop").hidden = false;
+    }
+
     function renderPrizes() {
-      const next = prizes.slice().reverse().find((prize) => prize.points > total);
+      const next = prizes.slice().reverse().find((prize) => prize.points > total && !redeemed.has(prize.rank));
       prizeList.innerHTML = "";
       prizes.forEach((prize) => {
         const card = document.createElement("article");
         const reached = total >= prize.points;
-        card.className = "prize" + (reached ? " reached" : "") + (!reached && next && next.rank === prize.rank ? " next" : "");
+        const claimed = redeemed.has(prize.rank);
+        card.className = "prize" + (claimed ? " redeemed" : reached ? " reached" : "") + (!reached && next && next.rank === prize.rank ? " next" : "");
         card.innerHTML = '<span class="prize-rank"></span><strong></strong><span class="need"></span>';
         card.querySelector(".prize-rank").textContent = prize.rank + " prize";
         card.querySelector("strong").textContent = prize.name;
-        card.querySelector(".need").textContent = reached ? "Reached" : prize.points + " pts";
+        card.querySelector(".need").textContent = claimed ? "Redeemed" : reached ? "Reached" : prize.points + " pts";
         prizeList.appendChild(card);
       });
-      if (!next) {
+      if (!next && redeemed.size === prizes.length) {
+        prizeStatus.textContent = "You have redeemed every prize on this list.";
+      } else if (!next) {
         prizeStatus.textContent = "You have reached every sample prize goal.";
       } else if (total === 0) {
         prizeStatus.textContent = "Complete tasks to move up this list. Next is the " + next.rank + " prize, " + next.name + ", at " + next.points + " points.";
       } else {
         prizeStatus.textContent = "You have " + total + " points. Next is the " + next.rank + " prize, " + next.name + ", at " + next.points + " points.";
       }
+      renderRedeemEntry();
     }
 
     function nextOpenTask() {
@@ -989,14 +1224,13 @@
 
     function usePair(buddy, joiner) {
       const changed = buddy !== activeBuddy || joiner !== activeJoiner;
+      if (changed) saveActive();
       activeBuddy = buddy;
       activeJoiner = joiner;
       if (changed) {
-        completed.clear();
-        total = 0;
-        selectedId = null;
-        totalEl.textContent = "0";
+        loadActive();
         clearMessage();
+        resetPhoto();
       }
       renderIdentity();
       renderProgress();
@@ -1012,7 +1246,15 @@
       document.getElementById("hr-view").hidden = buddyOn;
       document.getElementById("show-buddy").classList.toggle("on", buddyOn);
       document.getElementById("show-hr").classList.toggle("on", !buddyOn);
-      if (!buddyOn) closeReminder();
+      if (buddyOn) {
+        document.getElementById("hr-redeem-pop").hidden = true;
+        showBuddyHome();
+        closeReminder();
+      } else {
+        document.getElementById("buddy-redeem-pop").hidden = true;
+        closeReminder();
+        showHrNotice();
+      }
     }
 
     function rowsToObjects(rows) {
@@ -1053,11 +1295,16 @@
       }
       activeBuddy = buddies[0].name;
       activeJoiner = buddies[0].joiner;
+      Object.keys(buddyStates).forEach((key) => delete buddyStates[key]);
+      hrNotices.splice(0);
+      hrHistory.splice(0);
       completed.clear();
+      redeemed.clear();
       total = 0;
       selectedId = null;
       totalEl.textContent = "0";
       clearMessage();
+      renderHrHistory();
       renderHr();
       renderIdentity();
       renderProgress();
@@ -1228,6 +1475,7 @@
       completed.add(task.id);
       total += task.points;
       totalEl.textContent = String(total);
+      saveActive();
       renderPrizes();
       renderProgress();
       copy.textContent = "Photo received. This task is complete.";
@@ -1240,6 +1488,19 @@
 
     document.getElementById("show-buddy").addEventListener("click", () => showView("buddy"));
     document.getElementById("show-hr").addEventListener("click", () => showView("hr"));
+    document.getElementById("open-redeem").addEventListener("click", openRedeemPage);
+    document.getElementById("buddy-redeem-exit").addEventListener("click", () => {
+      document.getElementById("buddy-redeem-pop").hidden = true;
+      showView("buddy");
+    });
+    document.getElementById("hr-redeem-confirm").addEventListener("click", () => {
+      hrNotices.shift();
+      if (hrNotices.length && !document.getElementById("hr-view").hidden) {
+        showHrNotice();
+        return;
+      }
+      document.getElementById("hr-redeem-pop").hidden = true;
+    });
     document.getElementById("excel-file").addEventListener("change", async (event) => {
       const file = event.target.files && event.target.files[0];
       const note = document.getElementById("hr-message");
