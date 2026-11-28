@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buddy Points — Month 1</title>
+  <style>
+    :root {
+      --yellow: #ffd000;
+      --ink: #2a3038;
+      --muted: #3d4450;
+      --green: #3dcc4a;
+      --green-dark: #2eaf3a;
+      --orange: #ff8a1a;
+      --blue: #2f6bff;
+      --olive: rgba(92, 84, 18, 0.62);
+      --card: #fffdf6;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--yellow);
+      font: 16px/1.4 "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    .stage {
+      position: relative;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    .grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.38) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.38) 1px, transparent 1px);
+      background-size: 46px 46px;
+      pointer-events: none;
+    }
+
+    .blob {
+      position: absolute;
+      pointer-events: none;
+    }
+
+    .blob.orange-big {
+      width: 340px;
+      height: 340px;
+      top: -90px;
+      right: -70px;
+      background: var(--orange);
+      border-radius: 50%;
+    }
+
+    .blob.orange-small {
+      width: 150px;
+      height: 70px;
+      top: -18px;
+      left: -30px;
+      background: var(--orange);
+      border-radius: 40px 40px 20px 50px;
+      transform: rotate(-18deg);
+    }
+
+    .blob.green {
+      width: 210px;
+      height: 170px;
+      top: 28px;
+      right: 168px;
+      background: var(--green);
+      border-radius: 58% 42% 48% 52% / 46% 62% 38% 54%;
+    }
+
+    .blob.blue {
+      width: 280px;
+      height: 150px;
+      right: -20px;
+      bottom: 90px;
+      background: var(--blue);
+      border-radius: 70px 90px 60px 80px;
+    }
+
+    .blob.blue::before {
+      content: "";
+      position: absolute;
+      width: 92px;
+      height: 78px;
+      left: 36px;
+      top: -36px;
+      background: var(--blue);
+      border-radius: 40px 46px 30px 36px;
+    }
+
+    .chev {
+      position: absolute;
+      top: 34%;
+      z-index: 2;
+      width: 78px;
+      height: 86px;
+      display: grid;
+      place-items: center;
+      background: var(--olive);
+      pointer-events: none;
+    }
+
+    .chev::before {
+      content: "";
+      width: 16px;
+      height: 16px;
+      border-top: 4px solid #fff;
+      border-right: 4px solid #fff;
+    }
+
+    .chev.left { left: 0; }
+    .chev.right { right: 0; }
+    .chev.left::before { transform: rotate(-135deg); margin-left: 8px; }
+    .chev.right::before { transform: rotate(45deg); margin-right: 8px; }
+
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 28px 96px 40px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 28px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      line-height: 1.15;
+    }
+
+    .mark {
+      width: 34px;
+      height: 34px;
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      position: relative;
+    }
+
+    .mark::after {
+      content: "";
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      left: 8px;
+      top: 8px;
+      border: 3px solid var(--ink);
+      border-radius: 4px;
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 640px;
+      font-family: "Arial Black", "Avenir Next Condensed", Impact, sans-serif;
+      font-size: 92px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 0.86;
+      text-transform: uppercase;
+    }
+
+    .score {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      margin: 18px 0 0;
+      padding: 12px 22px;
+      border-radius: 12px;
+      background: var(--green);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .score strong {
+      font-size: 28px;
+      letter-spacing: 0;
+    }
+
+    .identity {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .staff-photo {
+      width: 120px;
+      height: 120px;
+      object-fit: cover;
+      object-position: center 18%;
+      border-radius: 22px;
+      border: 3px solid #fff;
+      box-shadow: 0 8px 18px rgba(42, 48, 56, 0.18);
+      background: #fff;
+    }
+
+    .who {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .person {
+      margin: 2px 0 0;
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+    }
+
+    .role {
+      margin-left: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .date-line {
+      margin: 6px 0 0;
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.25fr 0.85fr;
+      gap: 16px;
+      margin-top: 28px;
+    }
+
+    section, .later {
+      background: var(--card);
+      border-radius: 18px;
+    }
+
+    .tasks { padding: 8px; }
+
+    .task {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 2px 12px;
+      text-align: left;
+      padding: 12px 14px;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .task:hover { background: #fff4b0; }
+
+    .task.selected { background: #fff; box-shadow: inset 4px 0 0 var(--green); }
+
+    .task.done .task-name { color: var(--green-dark); }
+
+    .task-name {
+      font-weight: 800;
+      font-size: 18px;
+    }
+
+    .task-meta, .hint, .later p, .panel p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .points-pill {
+      align-self: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ffe58a;
+      color: #9a4b00;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .task.done .points-pill {
+      background: var(--green);
+      color: #fff;
+    }
+
+    .panel { padding: 18px 18px 16px; }
+
+    h2 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+    }
+
+    form { margin-top: 14px; }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 800;
+    }
+
+    input[type="file"] { width: 100%; }
+
+    .photo-frame {
+      display: grid;
+      place-items: center;
+      height: 320px;
+      margin-top: 12px;
+      overflow: hidden;
+      border: 3px dashed #c9b15a;
+      border-radius: 18px;
+      background: #fff6cc;
+    }
+
+    .photo-frame.has-photo {
+      border-style: solid;
+      border-color: #fff;
+      background: #2a3038;
+    }
+
+    .frame-hint {
+      margin: 0;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .photo-frame.has-photo .frame-hint { display: none; }
+
+    .preview {
+      display: none;
+      width: 100%;
+      height: 320px;
+      object-fit: cover;
+    }
+
+    .preview.show { display: block; }
+
+    button.submit {
+      width: 100%;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--green);
+      color: #fff;
+      font: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    button.submit:hover { background: var(--green-dark); }
+
+    .message {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+
+    .message.show { display: block; }
+
+    .message.warn { background: #fff1d6; color: #8a3d00; }
+    .message.ok { background: #e5f8e6; color: #146b22; }
+
+    .prizes {
+      margin-top: 16px;
+      padding: 16px 16px 18px;
+    }
+
+    .prize-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 12px;
+    }
+
+    .prize-note {
+      margin: 0;
+      max-width: 460px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .prize-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .prize {
+      padding: 12px;
+      border-radius: 14px;
+      background: #fff8dc;
+      border: 2px solid transparent;
+    }
+
+    .prize.reached {
+      background: #e7f8e8;
+      border-color: var(--green);
+    }
+
+    .prize.next {
+      background: #fff;
+      border-color: var(--orange);
+    }
+
+    .prize-rank {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e23b3b;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .prize strong {
+      display: block;
+      font-size: 15px;
+      line-height: 1.25;
+    }
+
+    .prize span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .later {
+      margin-top: 16px;
+      padding: 16px 18px 18px;
+    }
+
+    .later h2 { font-size: 16px; }
+
+    .ghost {
+      margin: 10px 10px 0 0;
+      padding: 8px 14px;
+      border: 0;
+      border-radius: 999px;
+      background: #efe7c2;
+      color: #7a7358;
+      font: inherit;
+      font-weight: 700;
+      cursor: not-allowed;
+    }
+
+    .view-switch {
+      display: flex;
+      gap: 8px;
+      margin: 18px 0 0;
+    }
+
+    .view-switch button {
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 14px;
+      background: rgba(255, 255, 255, 0.55);
+      color: var(--ink);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .view-switch button.on {
+      background: var(--ink);
+      color: #fff;
+    }
+
+    .hr-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin: 14px 0;
+    }
+
+    .file-btn, .link-btn {
+      display: inline-block;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--green);
+      color: #fff;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .file-btn input { display: none; }
+
+    .hr-note, .hr-message {
+      margin: 0 0 12px;
+      color: var(--muted);
+    }
+
+    .hr-message.warn { color: #8a3d00; }
+
+    .hr-block { margin-top: 16px; }
+
+    .hr-block h2 { font-size: 22px; }
+
+    table.hr-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 15px;
+    }
+
+    .hr-table th, .hr-table td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid #efe4c4;
+    }
+
+    .use-pair {
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 10px;
+      background: var(--ink);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .staff-initials {
+      display: none;
+      width: 120px;
+      height: 120px;
+      border-radius: 22px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 36px;
+      font-weight: 800;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .staff-initials.show { display: flex; }
+
+    .reminder {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(42, 48, 56, 0.45);
+    }
+
+    .reminder[hidden] { display: none; }
+
+    .reminder-card {
+      position: relative;
+      width: min(680px, 100%);
+      overflow: hidden;
+      background: #fff;
+      border-radius: 6px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+    }
+
+    .reminder-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      background: #fff;
+      color: #222;
+      font-size: 32px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .reminder-banner {
+      padding: 54px 36px 42px;
+      background:
+        radial-gradient(circle at 20% 40%, rgba(255, 255, 255, 0.28), transparent 36%),
+        linear-gradient(110deg, #5a4ad6 0%, #2f7dff 48%, #3dcc4a 100%);
+      text-align: center;
+    }
+
+    .reminder-banner h2 {
+      margin: 0;
+      color: #fff;
+      font-size: 52px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.02;
+      text-transform: none;
+    }
+
+    .reminder-body {
+      padding: 28px 32px 32px;
+      text-align: center;
+    }
+
+    .reminder-kicker {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 800;
+    }
+
+    .reminder-copy {
+      margin: 12px auto 22px;
+      max-width: 460px;
+      font-size: 20px;
+    }
+
+    .reminder-go {
+      width: min(440px, 100%);
+      border: 0;
+      border-radius: 4px;
+      background: #ff2f8a;
+      color: #fff;
+      padding: 16px 18px;
+      font: inherit;
+      font-size: 24px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .reminder-go:hover { background: #e21874; }
+
+    .reminder-or {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 26px 0 16px;
+      color: #666;
+    }
+
+    .reminder-or::before,
+    .reminder-or::after {
+      content: "";
+      height: 1px;
+      flex: 1;
+      background: #ddd;
+    }
+
+    .reminder-later {
+      border: 0;
+      background: #6d675f;
+      color: #fff;
+      padding: 14px 22px;
+      font: inherit;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-width: 800px) {
+      .chev { display: none; }
+      .blob.green, .blob.blue { display: none; }
+      main { padding: 24px 18px 36px; }
+      h1 { font-size: 64px; }
+      .layout, .prize-grid { display: block; }
+      .panel { margin-top: 16px; }
+      .prize { margin-top: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="grid"></div>
+    <div class="blob orange-small"></div>
+    <div class="blob orange-big"></div>
+    <div class="blob green"></div>
+    <div class="blob blue"></div>
+    <div class="chev left" aria-hidden="true"></div>
+    <div class="chev right" aria-hidden="true"></div>
+    <main>
+      <p class="brand"><span class="mark" aria-hidden="true"></span><span>BUDDY<br>PROGRAM</span></p>
+      <h1>Buddy<br>Points</h1>
+      <div class="score" aria-live="polite">
+        <span>Your points</span>
+        <strong id="total">0</strong>
+      </div>
+      <div class="view-switch">
+        <button type="button" id="show-buddy" class="on">Buddy</button>
+        <button type="button" id="show-hr">HR staff</button>
+      </div>
+      <div id="buddy-view">
+      <div class="identity">
+        <img class="staff-photo" id="staff-photo" src="jamie-lee.png" alt="Jamie Lee, new joiner">
+        <div class="staff-initials" id="staff-initials" aria-hidden="true"></div>
+        <div>
+          <p class="who">Buddy and new joiner</p>
+          <p class="person" id="buddy-name">Alex Chan <span class="role">Buddy</span></p>
+          <p class="person" id="joiner-name">Jamie Lee <span class="role">New joiner</span></p>
+          <p class="date-line" id="commence-line">Commenced 2 Nov 2026</p>
+          <p class="date-line" id="tenure">Tenure</p>
+          <p class="date-line" id="head-progress">Sam Ho, Department Head, checks this progress.</p>
+        </div>
+      </div>
+
+    <div class="layout">
+      <section class="tasks" aria-label="Month 1 tasks">
+        <div id="task-list"></div>
+      </section>
+
+      <section class="panel">
+        <h2 id="panel-title">Choose a task</h2>
+        <p id="panel-copy" class="hint">Start with Lunch with new joiner. A photo is required before points are added.</p>
+        <form id="complete-form">
+          <label for="photo" id="photo-label">Photo with Jamie Lee</label>
+          <input id="photo" name="photo" type="file" accept="image/*">
+          <div class="photo-frame" id="photo-frame">
+            <p class="frame-hint" id="frame-hint">Task photo appears here</p>
+            <img id="preview" class="preview" alt="Task photo with Jamie Lee">
+          </div>
+          <button class="submit" type="submit">Mark task complete</button>
+          <p id="message" class="message" role="status"></p>
+        </form>
+      </section>
+    </div>
+
+    <section class="prizes" aria-label="Prize list">
+      <div class="prize-head">
+        <h2>Prize list</h2>
+        <p class="prize-note" id="prize-status">Complete tasks to move up this list. Point goals are samples for today.</p>
+      </div>
+      <div class="prize-grid" id="prize-list"></div>
+    </section>
+
+    <aside class="later">
+      <h2>Not in this build</h2>
+      <p>You can see the prizes, import the lists, and the reminder names the next task. Redeem still does not work on this page.</p>
+      <button class="ghost" type="button" disabled>Redeem prize</button>
+    </aside>
+      </div>
+
+      <section class="panel" id="hr-view" hidden>
+        <h2>HR staff</h2>
+        <p class="hr-note">Import the Excel file to load the new joiner list and the buddy list. The sample file is in this same folder.</p>
+        <div class="hr-actions">
+          <a class="link-btn" href="hr-new-joiner-buddy-list.xlsx" download>Download Excel template</a>
+          <label class="file-btn">Import Excel
+            <input id="excel-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          </label>
+        </div>
+        <p class="hr-message" id="hr-message" role="status"></p>
+        <div class="hr-block">
+          <h2>New joiners</h2>
+          <table class="hr-table">
+            <thead>
+              <tr><th>New joiner</th><th>Department</th><th>Commence date</th><th>Department head</th></tr>
+            </thead>
+            <tbody id="joiner-rows"></tbody>
+          </table>
+        </div>
+        <div class="hr-block">
+          <h2>Buddies</h2>
+          <table class="hr-table">
+            <thead>
+              <tr><th>Buddy</th><th>Department</th><th>New joiner</th><th></th></tr>
+            </thead>
+            <tbody id="buddy-rows"></tbody>
+          </table>
+        </div>
+      </section>
+  </main>
+  </div>
+
+  <div class="reminder" id="reminder" hidden>
+    <div class="reminder-card" role="dialog" aria-modal="true" aria-labelledby="reminder-title">
+      <button class="reminder-close" id="reminder-close" type="button" aria-label="Close reminder">×</button>
+      <div class="reminder-banner">
+        <h2 id="reminder-title">Your next task is waiting</h2>
+      </div>
+      <div class="reminder-body">
+        <p class="reminder-kicker" id="reminder-kicker">Tasks still open</p>
+        <p class="reminder-copy" id="reminder-copy"></p>
+        <button class="reminder-go" id="reminder-go" type="button">Start this task</button>
+        <p class="reminder-or"><span>or leave it for later</span></p>
+        <button class="reminder-later" id="reminder-later" type="button">Remind me later</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const prizes = [
+      { rank: "1st", name: "Yamaha scooter", points: 1500 },
+      { rank: "2nd", name: "Travel package", points: 1000 },
+      { rank: "3rd", name: "Washing machine", points: 800 },
+      { rank: "4th", name: "Television", points: 650 },
+      { rank: "5th", name: "Refrigerator", points: 500 },
+      { rank: "6th", name: "Microwave", points: 400 },
+      { rank: "7th", name: "Suitcase", points: 320 },
+      { rank: "8th", name: "Suitcase", points: 260 },
+      { rank: "9th", name: "Suitcase", points: 210 },
+      { rank: "10th", name: "Suitcase", points: 160 },
+      { rank: "11th", name: "Thermo pot", points: 130 },
+      { rank: "12th", name: "Blender", points: 100 },
+      { rank: "13th", name: "Rice cooker", points: 80 },
+      { rank: "14th", name: "Standing fan", points: 50 },
+      { rank: "15th", name: "Smartwatch", points: 30 },
+      { rank: "16th", name: "Wireless earbuds", points: 20 }
+    ];
+
+    const tasks = [
+      { id: "tour", name: "Office tour", phase: "Month 1", points: 10 },
+      { id: "coffee", name: "Coffee time", phase: "Month 1", points: 20 },
+      { id: "lunch", name: "Lunch with new joiner", phase: "Month 1", points: 30 },
+      { id: "event", name: "Staff event", phase: "Month 1", points: 50 },
+      { id: "outing", name: "Outing", phase: "Month 1", points: 100 }
+    ];
+
+    const completed = new Set();
+    let selectedId = null;
+    let total = 0;
+    let photoFile = null;
+    let joiners = [
+      { name: "Jamie Lee", department: "People and Culture", commence: "2026-11-02", head: "Sam Ho" },
+      { name: "Robin Tan", department: "Finance", commence: "2026-11-16", head: "Sam Ho" },
+      { name: "Mia Cheung", department: "Operations", commence: "2026-10-20", head: "Sam Ho" }
+    ];
+    let buddies = [
+      { name: "Alex Chan", department: "People and Culture", joiner: "Jamie Lee" },
+      { name: "Nina Wong", department: "Finance", joiner: "Robin Tan" },
+      { name: "Evan Lam", department: "Operations", joiner: "Mia Cheung" }
+    ];
+    let activeBuddy = "Alex Chan";
+    let activeJoiner = "Jamie Lee";
+
+    const list = document.getElementById("task-list");
+    const totalEl = document.getElementById("total");
+    const title = document.getElementById("panel-title");
+    const copy = document.getElementById("panel-copy");
+    const form = document.getElementById("complete-form");
+    const photo = document.getElementById("photo");
+    const preview = document.getElementById("preview");
+    const photoFrame = document.getElementById("photo-frame");
+    const message = document.getElementById("message");
+    const prizeList = document.getElementById("prize-list");
+    const prizeStatus = document.getElementById("prize-status");
+
+    function selectedTask() {
+      return tasks.find((task) => task.id === selectedId);
+    }
+
+    function showMessage(text, kind) {
+      message.textContent = text;
+      message.className = "message show " + kind;
+    }
+
+    function clearMessage() {
+      message.textContent = "";
+      message.className = "message";
+    }
+
+    function renderPrizes() {
+      const next = prizes.slice().reverse().find((prize) => prize.points > total);
+      prizeList.innerHTML = "";
+      prizes.forEach((prize) => {
+        const card = document.createElement("article");
+        const reached = total >= prize.points;
+        card.className = "prize" + (reached ? " reached" : "") + (!reached && next && next.rank === prize.rank ? " next" : "");
+        card.innerHTML = '<span class="prize-rank"></span><strong></strong><span class="need"></span>';
+        card.querySelector(".prize-rank").textContent = prize.rank + " prize";
+        card.querySelector("strong").textContent = prize.name;
+        card.querySelector(".need").textContent = reached ? "Reached" : prize.points + " pts";
+        prizeList.appendChild(card);
+      });
+      if (!next) {
+        prizeStatus.textContent = "You have reached every sample prize goal.";
+      } else if (total === 0) {
+        prizeStatus.textContent = "Complete tasks to move up this list. Next is the " + next.rank + " prize, " + next.name + ", at " + next.points + " points.";
+      } else {
+        prizeStatus.textContent = "You have " + total + " points. Next is the " + next.rank + " prize, " + next.name + ", at " + next.points + " points.";
+      }
+    }
+
+    function nextOpenTask() {
+      return tasks.find((task) => !completed.has(task.id));
+    }
+
+    function currentJoiner() {
+      return joiners.find((person) => person.name === activeJoiner) || joiners[0];
+    }
+
+    function setPerson(id, name, role) {
+      const el = document.getElementById(id);
+      el.textContent = name + " ";
+      const span = document.createElement("span");
+      span.className = "role";
+      span.textContent = role;
+      el.appendChild(span);
+    }
+
+    function formatCommence(value) {
+      const iso = String(value).slice(0, 10);
+      const parts = iso.split("-");
+      if (parts.length !== 3) return value;
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return Number(parts[2]) + " " + months[Number(parts[1]) - 1] + " " + parts[0];
+    }
+
+    function renderIdentity() {
+      const joiner = currentJoiner();
+      setPerson("buddy-name", activeBuddy, "Buddy");
+      setPerson("joiner-name", activeJoiner, "New joiner");
+      document.getElementById("commence-line").textContent = "Commenced " + formatCommence(joiner ? joiner.commence : "");
+      document.getElementById("photo-label").textContent = "Photo with " + activeJoiner;
+      const photo = document.getElementById("staff-photo");
+      const initials = document.getElementById("staff-initials");
+      if (activeJoiner === "Jamie Lee") {
+        photo.hidden = false;
+        photo.alt = activeJoiner + ", new joiner";
+        initials.classList.remove("show");
+      } else {
+        photo.hidden = true;
+        initials.textContent = activeJoiner.split(" ").map((part) => part[0]).join("").slice(0, 2);
+        initials.classList.add("show");
+      }
+      if (!joiner) return;
+      const bits = joiner.commence.split("-").map(Number);
+      const start = new Date(bits[0], bits[1] - 1, bits[2]);
+      const today = new Date();
+      const days = Math.max(0, Math.round((Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000));
+      document.getElementById("tenure").textContent = days + (days === 1 ? " day" : " days") + " in the company";
+    }
+
+    function renderProgress() {
+      const done = completed.size;
+      const joiner = currentJoiner();
+      const head = joiner ? joiner.head : "Department head";
+      document.getElementById("head-progress").textContent =
+        head + ", Department Head, checks this progress: " + done + " of " + tasks.length + " tasks done · " + total + " points.";
+    }
+
+    function renderHr() {
+      const joinerRows = document.getElementById("joiner-rows");
+      const buddyRows = document.getElementById("buddy-rows");
+      joinerRows.innerHTML = "";
+      buddyRows.innerHTML = "";
+      joiners.forEach((person) => {
+        const row = document.createElement("tr");
+        [person.name, person.department, formatCommence(person.commence), person.head].forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        joinerRows.appendChild(row);
+      });
+      buddies.forEach((person) => {
+        const row = document.createElement("tr");
+        [person.name, person.department, person.joiner].forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        const action = document.createElement("td");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "use-pair";
+        button.textContent = "Show this pair";
+        button.addEventListener("click", () => usePair(person.name, person.joiner));
+        action.appendChild(button);
+        row.appendChild(action);
+        buddyRows.appendChild(row);
+      });
+    }
+
+    function usePair(buddy, joiner) {
+      const changed = buddy !== activeBuddy || joiner !== activeJoiner;
+      activeBuddy = buddy;
+      activeJoiner = joiner;
+      if (changed) {
+        completed.clear();
+        total = 0;
+        selectedId = null;
+        totalEl.textContent = "0";
+        clearMessage();
+      }
+      renderIdentity();
+      renderProgress();
+      renderTasks();
+      renderPrizes();
+      showView("buddy");
+      if (changed) openReminder();
+    }
+
+    function showView(name) {
+      const buddyOn = name === "buddy";
+      document.getElementById("buddy-view").hidden = !buddyOn;
+      document.getElementById("hr-view").hidden = buddyOn;
+      document.getElementById("show-buddy").classList.toggle("on", buddyOn);
+      document.getElementById("show-hr").classList.toggle("on", !buddyOn);
+      if (!buddyOn) closeReminder();
+    }
+
+    function rowsToObjects(rows) {
+      const headers = rows[0].map((cell) => String(cell).trim().toLowerCase());
+      return rows.slice(1).filter((row) => row.some((cell) => String(cell).trim() !== "")).map((row) => {
+        const item = {};
+        headers.forEach((header, index) => { item[header] = row[index] || ""; });
+        return item;
+      });
+    }
+
+    function excelDate(value) {
+      const text = String(value).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+      const slash = text.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (slash) return slash[3] + "-" + slash[2].padStart(2, "0") + "-" + slash[1].padStart(2, "0");
+      if (/^\d+(\.\d+)?$/.test(text)) {
+        const date = new Date(Date.UTC(1899, 11, 30) + Number(text) * 86400000);
+        return date.toISOString().slice(0, 10);
+      }
+      return text;
+    }
+
+    function applyImportedLists(joinerRows, buddyRows) {
+      joiners = joinerRows.map((row) => ({
+        name: row["new joiner"],
+        department: row.department,
+        commence: excelDate(row["commence date"]),
+        head: row["department head"]
+      })).filter((row) => row.name);
+      buddies = buddyRows.map((row) => ({
+        name: row.buddy,
+        department: row.department,
+        joiner: row["new joiner"]
+      })).filter((row) => row.name);
+      if (!joiners.length || !buddies.length) {
+        throw new Error("The Excel file needs at least one new joiner and one buddy.");
+      }
+      activeBuddy = buddies[0].name;
+      activeJoiner = buddies[0].joiner;
+      completed.clear();
+      total = 0;
+      selectedId = null;
+      totalEl.textContent = "0";
+      clearMessage();
+      renderHr();
+      renderIdentity();
+      renderProgress();
+      renderTasks();
+      renderPrizes();
+    }
+
+    async function inflate(bytes) {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+
+    async function unzip(buffer) {
+      const bytes = new Uint8Array(buffer);
+      const view = new DataView(buffer);
+      const files = {};
+      let offset = 0;
+      while (offset + 30 < bytes.length && view.getUint32(offset, true) === 0x04034b50) {
+        const method = view.getUint16(offset + 8, true);
+        const size = view.getUint32(offset + 18, true);
+        const nameLen = view.getUint16(offset + 26, true);
+        const extraLen = view.getUint16(offset + 28, true);
+        const nameStart = offset + 30;
+        const name = new TextDecoder().decode(bytes.subarray(nameStart, nameStart + nameLen));
+        const dataStart = nameStart + nameLen + extraLen;
+        const compressed = bytes.subarray(dataStart, dataStart + size);
+        files[name] = method === 0 ? compressed : await inflate(compressed);
+        offset = dataStart + size;
+      }
+      return files;
+    }
+
+    function decodeXml(text) {
+      return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"');
+    }
+
+    function parseSheet(xml) {
+      const rows = [];
+      const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g;
+      let rowMatch;
+      while ((rowMatch = rowRe.exec(xml))) {
+        const cells = [];
+        const cellRe = /<c\b([^>]*)>([\s\S]*?)<\/c>/g;
+        let cellMatch;
+        while ((cellMatch = cellRe.exec(rowMatch[1]))) {
+          const inline = cellMatch[2].match(/<t[^>]*>([\s\S]*?)<\/t>/);
+          const value = cellMatch[2].match(/<v>([\s\S]*?)<\/v>/);
+          cells.push(decodeXml(inline ? inline[1] : value ? value[1] : ""));
+        }
+        rows.push(cells);
+      }
+      return rows;
+    }
+
+    async function readWorkbook(file) {
+      const files = await unzip(await file.arrayBuffer());
+      const text = (name) => new TextDecoder().decode(files[name]);
+      const workbook = text("xl/workbook.xml");
+      const rels = text("xl/_rels/workbook.xml.rels");
+      const sheets = {};
+      const sheetRe = /<sheet\b([^>]*)\/?>/g;
+      let sheetMatch;
+      while ((sheetMatch = sheetRe.exec(workbook))) {
+        const tag = sheetMatch[1];
+        const name = tag.match(/name="([^"]+)"/);
+        const id = tag.match(/\bid="([^"]+)"/);
+        const rel = id && rels.match(new RegExp('Id="' + id[1] + '"[^>]*Target="([^"]+)"'));
+        if (!name || !rel) continue;
+        const target = rel[1].replace(/^\//, "").replace(/^xl\//, "");
+        sheets[name[1].trim().toLowerCase()] = parseSheet(text("xl/" + target));
+      }
+      if (!sheets["new joiners"] || !sheets["buddies"]) {
+        throw new Error("Use the template with sheets named New joiners and Buddies.");
+      }
+      return {
+        joiners: rowsToObjects(sheets["new joiners"]),
+        buddies: rowsToObjects(sheets["buddies"])
+      };
+    }
+
+    function openReminder() {
+      const task = nextOpenTask();
+      const dialog = document.getElementById("reminder");
+      if (!task) {
+        dialog.hidden = true;
+        return;
+      }
+      const remaining = tasks.length - completed.size;
+      document.getElementById("reminder-kicker").textContent =
+        remaining + (remaining === 1 ? " task is" : " tasks are") + " still open with " + activeJoiner;
+      document.getElementById("reminder-copy").textContent =
+        "Next up: " + task.name + ". Finish it with a photo to earn " + task.points + " points.";
+      document.getElementById("reminder-go").textContent = "Start " + task.name;
+      dialog.hidden = false;
+    }
+
+    function closeReminder() {
+      document.getElementById("reminder").hidden = true;
+    }
+
+    function renderTasks() {
+      list.innerHTML = "";
+      tasks.forEach((task) => {
+        const done = completed.has(task.id);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "task" + (task.id === selectedId ? " selected" : "") + (done ? " done" : "");
+        button.innerHTML =
+          '<span class="task-name"></span><span class="points-pill"></span><span class="task-meta"></span>';
+        button.querySelector(".task-name").textContent = task.name;
+        button.querySelector(".points-pill").textContent = done ? "Complete" : task.points + " pts";
+        button.querySelector(".task-meta").textContent = task.phase;
+        button.addEventListener("click", () => selectTask(task.id));
+        list.appendChild(button);
+      });
+    }
+
+    function selectTask(id) {
+      selectedId = id;
+      photoFile = null;
+      photo.value = "";
+      preview.removeAttribute("src");
+      preview.classList.remove("show");
+      photoFrame.classList.remove("has-photo");
+      clearMessage();
+      const task = selectedTask();
+      title.textContent = task.name;
+      if (completed.has(task.id)) {
+        copy.textContent = "This task is already complete. Repeating a task is not in this build.";
+      } else {
+        copy.textContent = "Upload one photo, then mark it complete to earn " + task.points + " points.";
+      }
+      renderTasks();
+    }
+
+    photo.addEventListener("change", () => {
+      photoFile = photo.files && photo.files[0] ? photo.files[0] : null;
+      clearMessage();
+      if (!photoFile) {
+        preview.classList.remove("show");
+        photoFrame.classList.remove("has-photo");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        preview.src = reader.result;
+        preview.classList.add("show");
+        photoFrame.classList.add("has-photo");
+      };
+      reader.readAsDataURL(photoFile);
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const task = selectedTask();
+      if (!task) {
+        showMessage("Choose a task first. Start with Lunch with new joiner.", "warn");
+        return;
+      }
+      if (completed.has(task.id)) {
+        showMessage("This task is already complete. Your points stay at " + total + ".", "warn");
+        return;
+      }
+      if (!photoFile) {
+        showMessage("Please add a photo before submitting. Points stay the same until a photo is attached.", "warn");
+        return;
+      }
+      completed.add(task.id);
+      total += task.points;
+      totalEl.textContent = String(total);
+      renderPrizes();
+      renderProgress();
+      copy.textContent = "Photo received. This task is complete.";
+      openReminder();
+      showMessage(task.name + " is complete. You earned " + task.points + " points.", "ok");
+      photoFile = null;
+      photo.value = "";
+      renderTasks();
+    });
+
+    document.getElementById("show-buddy").addEventListener("click", () => showView("buddy"));
+    document.getElementById("show-hr").addEventListener("click", () => showView("hr"));
+    document.getElementById("excel-file").addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      const note = document.getElementById("hr-message");
+      if (!file) return;
+      try {
+        const lists = await readWorkbook(file);
+        applyImportedLists(lists.joiners, lists.buddies);
+        note.className = "hr-message";
+        note.textContent = "Imported " + joiners.length + " new joiners and " + buddies.length + " buddies from " + file.name + ".";
+      } catch (error) {
+        note.className = "hr-message warn";
+        note.textContent = "That Excel file could not be imported. Use the template with the New joiners and Buddies sheets.";
+      }
+    });
+
+    document.getElementById("reminder-close").addEventListener("click", closeReminder);
+    document.getElementById("reminder-later").addEventListener("click", closeReminder);
+    document.getElementById("reminder-go").addEventListener("click", () => {
+      const task = nextOpenTask();
+      if (task) selectTask(task.id);
+      closeReminder();
+    });
+
+    renderIdentity();
+    renderHr();
+    renderTasks();
+    renderPrizes();
+    renderProgress();
+    openReminder();
+  </script>
+</body>
+</html>
