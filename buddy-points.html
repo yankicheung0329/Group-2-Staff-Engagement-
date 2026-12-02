@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Buddy Points — Month 1</title>
+  <title>Buddy Points</title>
   <style>
     :root {
       --yellow: #ffd000;
@@ -238,6 +238,14 @@
       font-weight: 700;
     }
 
+    .progress-line {
+      margin-top: 1.4em;
+    }
+
+    .date-window {
+      margin: 0 0 12px;
+    }
+
     .layout {
       display: grid;
       grid-template-columns: 1.25fr 0.85fr;
@@ -316,7 +324,18 @@
       font-weight: 800;
     }
 
-    input[type="file"] { width: 100%; }
+    input[type="file"],
+    input[type="date"] { width: 100%; }
+
+    input[type="date"] {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border: 2px solid #e6d48a;
+      border-radius: 12px;
+      background: #fff;
+      font: inherit;
+      color: var(--ink);
+    }
 
     .photo-frame {
       display: grid;
@@ -369,6 +388,12 @@
     }
 
     button.submit:hover { background: var(--green-dark); }
+
+    button.submit:disabled,
+    button.submit:disabled:hover {
+      background: #b7b7b7;
+      cursor: not-allowed;
+    }
 
     .message {
       display: none;
@@ -752,26 +777,30 @@
           <p class="person" id="joiner-name">Jamie Lee <span class="role">New joiner</span></p>
           <p class="date-line" id="commence-line">Commenced 2 Nov 2026</p>
           <p class="date-line" id="tenure">Tenure</p>
-          <p class="date-line" id="head-progress">Sam Ho, Department Head, checks this progress.</p>
+          <p class="date-line" id="head-name">Sam Ho, Department Head</p>
+          <p class="date-line progress-line" id="head-progress">Progress: 0 points from 0 recorded activities.</p>
         </div>
       </div>
 
     <div class="layout">
-      <section class="tasks" aria-label="Month 1 tasks">
+      <section class="tasks" aria-label="Buddy activities">
         <div id="task-list"></div>
       </section>
 
       <section class="panel">
-        <h2 id="panel-title">Choose a task</h2>
-        <p id="panel-copy" class="hint">Start with Lunch with new joiner. A photo is required before points are added.</p>
+        <h2 id="panel-title">Choose an activity</h2>
+        <p id="panel-copy" class="hint">Choose an activity. The date of activity and a photo are required before you can earn points. You can record the same activity again.</p>
         <form id="complete-form">
+          <label for="activity-date">Date of activity</label>
+          <input id="activity-date" name="activity-date" type="date" required>
+          <p class="hint date-window" id="date-window">Choose a date from the new joiner's commencement date through 90 days after it.</p>
           <label for="photo" id="photo-label">Photo with Jamie Lee</label>
           <input id="photo" name="photo" type="file" accept="image/*">
           <div class="photo-frame" id="photo-frame">
-            <p class="frame-hint" id="frame-hint">Task photo appears here</p>
-            <img id="preview" class="preview" alt="Task photo with Jamie Lee">
+            <p class="frame-hint" id="frame-hint">Activity photo appears here</p>
+            <img id="preview" class="preview" alt="Activity photo with Jamie Lee">
           </div>
-          <button class="submit" type="submit">Mark task complete</button>
+          <button class="submit" id="earn-points" type="submit" disabled>Earn points</button>
           <p id="message" class="message" role="status"></p>
         </form>
       </section>
@@ -830,6 +859,23 @@
           </table>
         </div>
         <div class="hr-block">
+          <h2>Activities and points</h2>
+          <p class="hr-note">Import the latest activity and point list. Each row needs an activity, a suggested timeline, and points.</p>
+          <div class="hr-actions">
+            <a class="link-btn" href="activity-point-list.xlsx" download>Download Excel template</a>
+            <label class="file-btn">Import Excel
+              <input id="activity-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+          </div>
+          <p class="hr-message" id="activity-message" role="status"></p>
+          <table class="hr-table">
+            <thead>
+              <tr><th>Activity</th><th>Suggested timeline</th><th>Points</th></tr>
+            </thead>
+            <tbody id="activity-rows"></tbody>
+          </table>
+        </div>
+        <div class="hr-block">
           <h2>Buddies</h2>
           <table class="hr-table">
             <thead>
@@ -846,12 +892,12 @@
     <div class="reminder-card" role="dialog" aria-modal="true" aria-labelledby="reminder-title">
       <button class="reminder-close" id="reminder-close" type="button" aria-label="Close reminder">×</button>
       <div class="reminder-banner">
-        <h2 id="reminder-title">Your next task is waiting</h2>
+        <h2 id="reminder-title">Your next activity is waiting</h2>
       </div>
       <div class="reminder-body">
         <p class="reminder-kicker" id="reminder-kicker">Tasks still open</p>
         <p class="reminder-copy" id="reminder-copy"></p>
-        <button class="reminder-go" id="reminder-go" type="button">Start this task</button>
+        <button class="reminder-go" id="reminder-go" type="button">Start this activity</button>
         <p class="reminder-or"><span>or leave it for later</span></p>
         <button class="reminder-later" id="reminder-later" type="button">Remind me later</button>
       </div>
@@ -904,11 +950,15 @@
     ];
 
     const tasks = [
-      { id: "tour", name: "Office tour", phase: "Month 1", points: 10 },
-      { id: "coffee", name: "Coffee time", phase: "Month 1", points: 20 },
-      { id: "lunch", name: "Lunch with new joiner", phase: "Month 1", points: 30 },
-      { id: "event", name: "Staff event", phase: "Month 1", points: 50 },
-      { id: "outing", name: "Outing", phase: "Month 1", points: 100 }
+      { id: "tour", name: "Office tour", phase: "1st month", points: 30 },
+      { id: "introduce", name: "Colleague introduction", phase: "1st month", points: 30 },
+      { id: "coffee", name: "Coffee chat", phase: "1st month", points: 50 },
+      { id: "lunch", name: "Lunch gathering", phase: "1st month", points: 50 },
+      { id: "happy-hour", name: "Happy hour", phase: "2nd month", points: 50 },
+      { id: "walk", name: "15-minute walk near the office", phase: "2nd month", points: 70 },
+      { id: "event", name: "Staff event", phase: "2nd month", points: 100 },
+      { id: "exercise", name: "30-minute exercise", phase: "3rd month", points: 70 },
+      { id: "outing", name: "After-work activity", phase: "3rd month", points: 100 }
     ];
 
     const completed = new Set();
@@ -918,6 +968,7 @@
     const hrHistory = [];
     let selectedId = null;
     let total = 0;
+    let records = [];
     let photoFile = null;
     let joiners = [
       { name: "Jamie Lee", department: "People and Culture", commence: "2026-11-02", head: "Sam Ho" },
@@ -937,6 +988,8 @@
     const title = document.getElementById("panel-title");
     const copy = document.getElementById("panel-copy");
     const form = document.getElementById("complete-form");
+    const activityDate = document.getElementById("activity-date");
+    const earnButton = document.getElementById("earn-points");
     const photo = document.getElementById("photo");
     const preview = document.getElementById("preview");
     const photoFrame = document.getElementById("photo-frame");
@@ -966,6 +1019,7 @@
       buddyStates[activeBuddy] = {
         completed: [...completed],
         redeemed: [...redeemed],
+        records: records.slice(),
         total,
         selectedId
       };
@@ -977,11 +1031,58 @@
       redeemed.clear();
       selectedId = saved ? saved.selectedId : null;
       total = saved ? saved.total : 0;
+      records = saved && saved.records ? saved.records.slice() : [];
       if (saved) {
         saved.completed.forEach((id) => completed.add(id));
         saved.redeemed.forEach((rank) => redeemed.add(rank));
       }
       totalEl.textContent = String(total);
+      activityDate.value = "";
+      updateEarnButton();
+    }
+
+    function updateEarnButton() {
+      earnButton.disabled = !selectedTask() || !dateAllowed(activityDate.value);
+    }
+
+    function isoFromParts(year, month, day) {
+      return year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+    }
+
+    function addDays(iso, days) {
+      const parts = String(iso).slice(0, 10).split("-").map(Number);
+      const date = new Date(parts[0], parts[1] - 1, parts[2]);
+      date.setDate(date.getDate() + days);
+      return isoFromParts(date.getFullYear(), date.getMonth() + 1, date.getDate());
+    }
+
+    function activityWindow() {
+      const joiner = currentJoiner();
+      const start = joiner ? String(joiner.commence).slice(0, 10) : "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return null;
+      return { start, end: addDays(start, 90) };
+    }
+
+    function dateAllowed(value) {
+      const window = activityWindow();
+      return Boolean(window && value && value >= window.start && value <= window.end);
+    }
+
+    function applyActivityWindow() {
+      const window = activityWindow();
+      const note = document.getElementById("date-window");
+      if (!window) {
+        activityDate.removeAttribute("min");
+        activityDate.removeAttribute("max");
+        note.textContent = "Choose a date from the new joiner's commencement date through 90 days after it.";
+        updateEarnButton();
+        return;
+      }
+      activityDate.min = window.start;
+      activityDate.max = window.end;
+      if (activityDate.value && !dateAllowed(activityDate.value)) activityDate.value = "";
+      note.textContent = "Choose a date from " + formatCommence(window.start) + " to " + formatCommence(window.end) + ".";
+      updateEarnButton();
     }
 
     function resetPhoto() {
@@ -1124,7 +1225,7 @@
       } else if (!next) {
         prizeStatus.textContent = "You have reached every sample prize goal.";
       } else if (total === 0) {
-        prizeStatus.textContent = "Complete tasks to move up this list. Next is the " + next.rank + " prize, " + next.name + ", at " + next.points + " points.";
+        prizeStatus.textContent = "Record activities to move up this list. Next is the " + next.rank + " prize, " + next.name + ", at " + next.points + " points.";
       } else {
         prizeStatus.textContent = "You have " + total + " points. Next is the " + next.rank + " prize, " + next.name + ", at " + next.points + " points.";
       }
@@ -1173,20 +1274,25 @@
         initials.textContent = activeJoiner.split(" ").map((part) => part[0]).join("").slice(0, 2);
         initials.classList.add("show");
       }
-      if (!joiner) return;
+      if (!joiner) {
+        applyActivityWindow();
+        return;
+      }
       const bits = joiner.commence.split("-").map(Number);
       const start = new Date(bits[0], bits[1] - 1, bits[2]);
       const today = new Date();
       const days = Math.max(0, Math.round((Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000));
       document.getElementById("tenure").textContent = days + (days === 1 ? " day" : " days") + " in the company";
+      applyActivityWindow();
     }
 
     function renderProgress() {
-      const done = completed.size;
       const joiner = currentJoiner();
       const head = joiner ? joiner.head : "Department head";
+      const times = records.length === 1 ? "1 recorded activity" : records.length + " recorded activities";
+      document.getElementById("head-name").textContent = head + ", Department Head";
       document.getElementById("head-progress").textContent =
-        head + ", Department Head, checks this progress: " + done + " of " + tasks.length + " tasks done · " + total + " points.";
+        "Progress: " + total + " points from " + times + ".";
     }
 
     function renderHr() {
@@ -1219,6 +1325,17 @@
         action.appendChild(button);
         row.appendChild(action);
         buddyRows.appendChild(row);
+      });
+      const activityRows = document.getElementById("activity-rows");
+      activityRows.innerHTML = "";
+      tasks.forEach((task) => {
+        const row = document.createElement("tr");
+        [task.name, task.phase, task.points + " pts"].forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        activityRows.appendChild(row);
       });
     }
 
@@ -1300,6 +1417,7 @@
       hrHistory.splice(0);
       completed.clear();
       redeemed.clear();
+      records = [];
       total = 0;
       selectedId = null;
       totalEl.textContent = "0";
@@ -1320,19 +1438,33 @@
     async function unzip(buffer) {
       const bytes = new Uint8Array(buffer);
       const view = new DataView(buffer);
+      let eocd = -1;
+      const scanFrom = Math.max(0, bytes.length - 22 - 65535);
+      for (let index = bytes.length - 22; index >= scanFrom; index--) {
+        if (view.getUint32(index, true) === 0x06054b50) {
+          eocd = index;
+          break;
+        }
+      }
+      if (eocd < 0) throw new Error("This Excel file could not be read.");
+      const count = view.getUint16(eocd + 10, true);
+      let offset = view.getUint32(eocd + 16, true);
       const files = {};
-      let offset = 0;
-      while (offset + 30 < bytes.length && view.getUint32(offset, true) === 0x04034b50) {
-        const method = view.getUint16(offset + 8, true);
-        const size = view.getUint32(offset + 18, true);
-        const nameLen = view.getUint16(offset + 26, true);
-        const extraLen = view.getUint16(offset + 28, true);
-        const nameStart = offset + 30;
-        const name = new TextDecoder().decode(bytes.subarray(nameStart, nameStart + nameLen));
-        const dataStart = nameStart + nameLen + extraLen;
+      for (let index = 0; index < count; index++) {
+        if (view.getUint32(offset, true) !== 0x02014b50) break;
+        const method = view.getUint16(offset + 10, true);
+        const size = view.getUint32(offset + 20, true);
+        const nameLen = view.getUint16(offset + 28, true);
+        const extraLen = view.getUint16(offset + 30, true);
+        const commentLen = view.getUint16(offset + 32, true);
+        const localOffset = view.getUint32(offset + 42, true);
+        const name = new TextDecoder().decode(bytes.subarray(offset + 46, offset + 46 + nameLen));
+        const localNameLen = view.getUint16(localOffset + 26, true);
+        const localExtraLen = view.getUint16(localOffset + 28, true);
+        const dataStart = localOffset + 30 + localNameLen + localExtraLen;
         const compressed = bytes.subarray(dataStart, dataStart + size);
         files[name] = method === 0 ? compressed : await inflate(compressed);
-        offset = dataStart + size;
+        offset += 46 + nameLen + extraLen + commentLen;
       }
       return files;
     }
@@ -1341,27 +1473,55 @@
       return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"');
     }
 
-    function parseSheet(xml) {
+    function sharedStrings(xml) {
+      const strings = [];
+      const itemRe = /<si\b[^>]*>([\s\S]*?)<\/si>/g;
+      let item;
+      while ((item = itemRe.exec(xml))) {
+        const texts = [];
+        const textRe = /<t[^>]*>([\s\S]*?)<\/t>/g;
+        let text;
+        while ((text = textRe.exec(item[1]))) texts.push(decodeXml(text[1]));
+        strings.push(texts.join(""));
+      }
+      return strings;
+    }
+
+    function columnIndex(ref) {
+      const letters = String(ref || "").match(/[A-Z]+/);
+      if (!letters) return 0;
+      let index = 0;
+      for (const letter of letters[0]) index = index * 26 + letter.charCodeAt(0) - 64;
+      return index - 1;
+    }
+
+    function parseSheet(xml, strings) {
       const rows = [];
       const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g;
       let rowMatch;
       while ((rowMatch = rowRe.exec(xml))) {
         const cells = [];
-        const cellRe = /<c\b([^>]*)>([\s\S]*?)<\/c>/g;
+        const cellRe = /<c\b([^>]*)(?:\/>|>([\s\S]*?)<\/c>)/g;
         let cellMatch;
         while ((cellMatch = cellRe.exec(rowMatch[1]))) {
-          const inline = cellMatch[2].match(/<t[^>]*>([\s\S]*?)<\/t>/);
-          const value = cellMatch[2].match(/<v>([\s\S]*?)<\/v>/);
-          cells.push(decodeXml(inline ? inline[1] : value ? value[1] : ""));
+          const ref = cellMatch[1].match(/\br="([^"]+)"/);
+          const type = cellMatch[1].match(/\bt="([^"]+)"/);
+          const body = cellMatch[2] || "";
+          const inline = body.match(/<t[^>]*>([\s\S]*?)<\/t>/);
+          const value = body.match(/<v>([\s\S]*?)<\/v>/);
+          let text = decodeXml(inline ? inline[1] : value ? value[1] : "");
+          if (!inline && type && type[1] === "s") text = strings[Number(text)] || "";
+          cells[columnIndex(ref ? ref[1] : "")] = text;
         }
-        rows.push(cells);
+        rows.push(Array.from(cells, (cell) => cell || ""));
       }
       return rows;
     }
 
-    async function readWorkbook(file) {
+    async function readSheets(file) {
       const files = await unzip(await file.arrayBuffer());
       const text = (name) => new TextDecoder().decode(files[name]);
+      const strings = files["xl/sharedStrings.xml"] ? sharedStrings(text("xl/sharedStrings.xml")) : [];
       const workbook = text("xl/workbook.xml");
       const rels = text("xl/_rels/workbook.xml.rels");
       const sheets = {};
@@ -1374,8 +1534,13 @@
         const rel = id && rels.match(new RegExp('Id="' + id[1] + '"[^>]*Target="([^"]+)"'));
         if (!name || !rel) continue;
         const target = rel[1].replace(/^\//, "").replace(/^xl\//, "");
-        sheets[name[1].trim().toLowerCase()] = parseSheet(text("xl/" + target));
+        sheets[name[1].trim().toLowerCase()] = parseSheet(text("xl/" + target), strings);
       }
+      return sheets;
+    }
+
+    async function readWorkbook(file) {
+      const sheets = await readSheets(file);
       if (!sheets["new joiners"] || !sheets["buddies"]) {
         throw new Error("Use the template with sheets named New joiners and Buddies.");
       }
@@ -1385,6 +1550,41 @@
       };
     }
 
+    function pointsFromCell(value) {
+      const match = String(value).replace(/,/g, "").match(/\d+(?:\.\d+)?/);
+      if (!match) return null;
+      const points = Math.round(Number(match[0]));
+      return points > 0 ? points : null;
+    }
+
+    function applyActivityList(rows) {
+      const first = String(rows[0] && rows[0][0] || "").trim().toLowerCase();
+      const body = /^(activity|activities|name)$/.test(first) ? rows.slice(1) : rows;
+      const next = [];
+      const used = new Set();
+      body.forEach((row) => {
+        const name = String(row[0] || "").trim();
+        const phase = String(row[1] || "").trim();
+        const points = pointsFromCell(row[2]);
+        if (!name || !phase || !points) return;
+        let id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "activity";
+        while (used.has(id)) id += "-2";
+        used.add(id);
+        next.push({ id, name, phase, points });
+      });
+      if (!next.length) throw new Error("The activity list has no usable rows.");
+      tasks.splice(0, tasks.length, ...next);
+      if (selectedId && !tasks.some((task) => task.id === selectedId)) {
+        selectedId = null;
+        title.textContent = "Choose an activity";
+        copy.textContent = "Choose an activity. The date of activity and a photo are required before you can earn points. You can record the same activity again.";
+        updateEarnButton();
+      }
+      saveActive();
+      renderTasks();
+      renderHr();
+    }
+
     function openReminder() {
       const task = nextOpenTask();
       const dialog = document.getElementById("reminder");
@@ -1392,11 +1592,9 @@
         dialog.hidden = true;
         return;
       }
-      const remaining = tasks.length - completed.size;
-      document.getElementById("reminder-kicker").textContent =
-        remaining + (remaining === 1 ? " task is" : " tasks are") + " still open with " + activeJoiner;
+      document.getElementById("reminder-kicker").textContent = "Record an activity with " + activeJoiner;
       document.getElementById("reminder-copy").textContent =
-        "Next up: " + task.name + ". Finish it with a photo to earn " + task.points + " points.";
+        "Start with " + task.name + ". Add the date and a photo to earn " + task.points + " points. You can record it again.";
       document.getElementById("reminder-go").textContent = "Start " + task.name;
       dialog.hidden = false;
     }
@@ -1408,15 +1606,16 @@
     function renderTasks() {
       list.innerHTML = "";
       tasks.forEach((task) => {
-        const done = completed.has(task.id);
+        const times = records.filter((record) => record.id === task.id).length;
         const button = document.createElement("button");
         button.type = "button";
-        button.className = "task" + (task.id === selectedId ? " selected" : "") + (done ? " done" : "");
+        button.className = "task" + (task.id === selectedId ? " selected" : "");
         button.innerHTML =
           '<span class="task-name"></span><span class="points-pill"></span><span class="task-meta"></span>';
         button.querySelector(".task-name").textContent = task.name;
-        button.querySelector(".points-pill").textContent = done ? "Complete" : task.points + " pts";
-        button.querySelector(".task-meta").textContent = task.phase;
+        button.querySelector(".points-pill").textContent = task.points + " pts";
+        button.querySelector(".task-meta").textContent = "Suggested timeline: " + task.phase +
+          (times ? " · Recorded " + times + (times === 1 ? " time" : " times") : "");
         button.addEventListener("click", () => selectTask(task.id));
         list.appendChild(button);
       });
@@ -1424,19 +1623,13 @@
 
     function selectTask(id) {
       selectedId = id;
-      photoFile = null;
-      photo.value = "";
-      preview.removeAttribute("src");
-      preview.classList.remove("show");
-      photoFrame.classList.remove("has-photo");
+      resetPhoto();
+      activityDate.value = "";
       clearMessage();
       const task = selectedTask();
       title.textContent = task.name;
-      if (completed.has(task.id)) {
-        copy.textContent = "This task is already complete. Repeating a task is not in this build.";
-      } else {
-        copy.textContent = "Upload one photo, then mark it complete to earn " + task.points + " points.";
-      }
+      copy.textContent = "Choose the date of activity and upload one photo to earn " + task.points + " points. You can record this activity again.";
+      updateEarnButton();
       renderTasks();
     }
 
@@ -1457,32 +1650,36 @@
       reader.readAsDataURL(photoFile);
     });
 
+    activityDate.addEventListener("input", updateEarnButton);
+
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const task = selectedTask();
       if (!task) {
-        showMessage("Choose a task first. Start with Lunch with new joiner.", "warn");
+        showMessage("Choose an activity first. Start with Office tour.", "warn");
         return;
       }
-      if (completed.has(task.id)) {
-        showMessage("This task is already complete. Your points stay at " + total + ".", "warn");
+      if (!dateAllowed(activityDate.value)) {
+        showMessage("Choose a date of activity from the new joiner's commencement date through 90 days after it.", "warn");
+        updateEarnButton();
         return;
       }
       if (!photoFile) {
-        showMessage("Please add a photo before submitting. Points stay the same until a photo is attached.", "warn");
+        showMessage("Please add a photo before earning points. Points stay the same until a photo is attached.", "warn");
         return;
       }
-      completed.add(task.id);
+      const activityOn = activityDate.value;
+      records.push({ id: task.id, date: activityOn });
       total += task.points;
       totalEl.textContent = String(total);
       saveActive();
       renderPrizes();
       renderProgress();
-      copy.textContent = "Photo received. This task is complete.";
-      openReminder();
-      showMessage(task.name + " is complete. You earned " + task.points + " points.", "ok");
-      photoFile = null;
-      photo.value = "";
+      resetPhoto();
+      activityDate.value = "";
+      updateEarnButton();
+      copy.textContent = "Choose the date of activity and upload one photo to earn " + task.points + " points. You can record this activity again.";
+      showMessage(task.name + " on " + formatCommence(activityOn) + " is recorded. You earned " + task.points + " points.", "ok");
       renderTasks();
     });
 
@@ -1501,6 +1698,22 @@
       }
       document.getElementById("hr-redeem-pop").hidden = true;
     });
+    document.getElementById("activity-file").addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      const note = document.getElementById("activity-message");
+      if (!file) return;
+      try {
+        const sheets = await readSheets(file);
+        const rows = Object.values(sheets)[0] || [];
+        applyActivityList(rows);
+        note.className = "hr-message";
+        note.textContent = "Imported " + tasks.length + " activities from " + file.name + ".";
+      } catch (error) {
+        note.className = "hr-message warn";
+        note.textContent = "That Excel file could not be imported. Each row needs an activity, a suggested timeline, and points.";
+      }
+      event.target.value = "";
+    });
     document.getElementById("excel-file").addEventListener("change", async (event) => {
       const file = event.target.files && event.target.files[0];
       const note = document.getElementById("hr-message");
@@ -1514,6 +1727,7 @@
         note.className = "hr-message warn";
         note.textContent = "That Excel file could not be imported. Use the template with the New joiners and Buddies sheets.";
       }
+      event.target.value = "";
     });
 
     document.getElementById("reminder-close").addEventListener("click", closeReminder);
