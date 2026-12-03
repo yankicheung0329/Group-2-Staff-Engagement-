@@ -170,6 +170,8 @@
       text-transform: uppercase;
     }
 
+    .score[hidden] { display: none; }
+
     .score {
       display: inline-flex;
       align-items: center;
@@ -736,6 +738,62 @@
       cursor: pointer;
     }
 
+    .login-card {
+      max-width: 520px;
+      margin-top: 18px;
+      padding: 22px 22px 24px;
+    }
+
+    .login-card h2 { margin: 0; font-size: 28px; }
+
+    .login-card label {
+      display: block;
+      margin: 16px 0 6px;
+      font-weight: 800;
+    }
+
+    .login-card input[type="email"] {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 700;
+    }
+
+    .login-card .submit { margin-top: 14px; }
+
+    .login-hint { margin: 8px 0 0; }
+
+    .session-bar {
+      position: relative;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .session-bar[hidden] { display: none; }
+
+    .session-bar p { margin: 0; font-weight: 800; }
+
+    .session-bar button {
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 14px;
+      background: var(--ink);
+      color: #fff;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .session-bar button.light { background: #fff; color: var(--ink); }
+
     @media (max-width: 800px) {
       .chev { display: none; }
       .blob.green, .blob.blue { display: none; }
@@ -759,15 +817,27 @@
     <main>
       <p class="brand"><span class="mark" aria-hidden="true"></span><span>BUDDY<br>PROGRAM</span></p>
       <h1>Buddy<br>Points</h1>
-      <div class="score" aria-live="polite">
+      <section class="panel login-card" id="login-view">
+        <h2>Sign in</h2>
+        <p class="login-hint">Welcome. Use this platform for your Buddy Points.</p>
+        <form id="login-form">
+          <label for="login-email">Email</label>
+          <input id="login-email" name="email" type="email" autocomplete="username" required placeholder="name@example.com">
+          <button class="submit" type="submit">Sign in</button>
+          <p id="login-message" class="message" role="status"></p>
+        </form>
+        <p class="login-hint">Buddy example: jamie.lee@example.com. HR example: helen.cheng@example.com.</p>
+      </section>
+      <div class="session-bar" id="session-bar" hidden>
+        <p id="session-label"></p>
+        <button type="button" id="back-hr" class="light" hidden>Back to HR list</button>
+        <button type="button" id="sign-out">Sign out</button>
+      </div>
+      <div class="score" id="score" hidden aria-live="polite">
         <span>Your points</span>
         <strong id="total">0</strong>
       </div>
-      <div class="view-switch">
-        <button type="button" id="show-buddy" class="on">Buddy</button>
-        <button type="button" id="show-hr">HR staff</button>
-      </div>
-      <div id="buddy-view">
+      <div id="buddy-view" hidden>
       <div class="identity">
         <img class="staff-photo" id="staff-photo" src="jamie-lee.png" alt="Jamie Lee, new joiner">
         <div class="staff-initials" id="staff-initials" aria-hidden="true"></div>
@@ -831,7 +901,7 @@
 
       <section class="panel" id="hr-view" hidden>
         <h2>HR staff</h2>
-        <p class="hr-note">Import the Excel file to load the new joiner list and the buddy list. The sample file is in this same folder.</p>
+        <p class="hr-note">This list comes from the staff Excel. Buddy emails open the buddy page. HR emails open this page.</p>
         <div class="hr-actions">
           <a class="link-btn" href="hr-new-joiner-buddy-list.xlsx" download>Download Excel template</a>
           <label class="file-btn">Import Excel
@@ -843,7 +913,7 @@
           <h2>New joiners</h2>
           <table class="hr-table">
             <thead>
-              <tr><th>New joiner</th><th>Department</th><th>Commence date</th><th>Department head</th></tr>
+              <tr><th>New joiner</th><th>Email</th><th>Commence date</th><th>Department head</th><th>Buddy</th></tr>
             </thead>
             <tbody id="joiner-rows"></tbody>
           </table>
@@ -879,9 +949,18 @@
           <h2>Buddies</h2>
           <table class="hr-table">
             <thead>
-              <tr><th>Buddy</th><th>Department</th><th>New joiner</th><th></th></tr>
+              <tr><th>Buddy</th><th>Email</th><th>New joiner</th><th></th></tr>
             </thead>
             <tbody id="buddy-rows"></tbody>
+          </table>
+        </div>
+        <div class="hr-block">
+          <h2>HR admins</h2>
+          <table class="hr-table">
+            <thead>
+              <tr><th>Name</th><th>Email</th></tr>
+            </thead>
+            <tbody id="hr-rows"></tbody>
           </table>
         </div>
       </section>
@@ -982,6 +1061,23 @@
     ];
     let activeBuddy = "Alex Chan";
     let activeJoiner = "Jamie Lee";
+    let staffRows = [];
+    let session = null;
+
+    const embeddedStaff = [
+      { role: "New joiner", employee_name: "Alex Chan", employee_email: "alex.chan@example.com", buddy_name: "Jamie Lee", buddy_email: "jamie.lee@example.com", commence: "2026-11-02", head: "Patricia Lo" },
+      { role: "New joiner", employee_name: "Mei Wong", employee_email: "mei.wong@example.com", buddy_name: "Chris Lam", buddy_email: "chris.lam@example.com", commence: "2026-11-02", head: "Vincent Mak" },
+      { role: "New joiner", employee_name: "Jason Ho", employee_email: "jason.ho@example.com", buddy_name: "Natalie Cheung", buddy_email: "natalie.cheung@example.com", commence: "2026-11-16", head: "Angela Sit" },
+      { role: "New joiner", employee_name: "Sophie Lau", employee_email: "sophie.lau@example.com", buddy_name: "Ryan Ng", buddy_email: "ryan.ng@example.com", commence: "2026-11-16", head: "Patricia Lo" },
+      { role: "New joiner", employee_name: "Daniel Tsang", employee_email: "daniel.tsang@example.com", buddy_name: "Emily Yip", buddy_email: "emily.yip@example.com", commence: "2026-10-05", head: "Raymond Lai" },
+      { role: "New joiner", employee_name: "Chloe Fung", employee_email: "chloe.fung@example.com", buddy_name: "Kevin Ma", buddy_email: "kevin.ma@example.com", commence: "2026-10-19", head: "Vincent Mak" },
+      { role: "New joiner", employee_name: "Oscar Leung", employee_email: "oscar.leung@example.com", buddy_name: "Hannah Chow", buddy_email: "hannah.chow@example.com", commence: "2026-12-01", head: "Angela Sit" },
+      { role: "New joiner", employee_name: "Ivy Tam", employee_email: "ivy.tam@example.com", buddy_name: "Brian Au", buddy_email: "brian.au@example.com", commence: "2026-12-01", head: "Patricia Lo" },
+      { role: "New joiner", employee_name: "Marcus Yeung", employee_email: "marcus.yeung@example.com", buddy_name: "Grace Siu", buddy_email: "grace.siu@example.com", commence: "2026-09-14", head: "Angela Sit" },
+      { role: "New joiner", employee_name: "Natalie Poon", employee_email: "natalie.poon@example.com", buddy_name: "Derek Kwok", buddy_email: "derek.kwok@example.com", commence: "2026-11-23", head: "Raymond Lai" },
+      { role: "HR", employee_name: "Helen Cheng", employee_email: "helen.cheng@example.com", buddy_name: "", buddy_email: "", commence: "", head: "" },
+      { role: "HR", employee_name: "Samuel Wu", employee_email: "samuel.wu@example.com", buddy_name: "", buddy_email: "", commence: "", head: "" }
+    ];
 
     const list = document.getElementById("task-list");
     const totalEl = document.getElementById("total");
@@ -1261,7 +1357,16 @@
       const joiner = currentJoiner();
       setPerson("buddy-name", activeBuddy, "Buddy");
       setPerson("joiner-name", activeJoiner, "New joiner");
-      document.getElementById("commence-line").textContent = "Commenced " + formatCommence(joiner ? joiner.commence : "");
+      const commence = document.getElementById("commence-line");
+      const tenure = document.getElementById("tenure");
+      if (joiner && joiner.commence) {
+        commence.hidden = false;
+        tenure.hidden = false;
+        commence.textContent = "Commenced " + formatCommence(joiner.commence);
+      } else {
+        commence.hidden = true;
+        tenure.hidden = true;
+      }
       document.getElementById("photo-label").textContent = "Photo with " + activeJoiner;
       const photo = document.getElementById("staff-photo");
       const initials = document.getElementById("staff-initials");
@@ -1274,7 +1379,7 @@
         initials.textContent = activeJoiner.split(" ").map((part) => part[0]).join("").slice(0, 2);
         initials.classList.add("show");
       }
-      if (!joiner) {
+      if (!joiner || !joiner.commence) {
         applyActivityWindow();
         return;
       }
@@ -1288,43 +1393,57 @@
 
     function renderProgress() {
       const joiner = currentJoiner();
-      const head = joiner ? joiner.head : "Department head";
+      const head = joiner && joiner.head ? joiner.head : "Department head";
       const times = records.length === 1 ? "1 recorded activity" : records.length + " recorded activities";
       document.getElementById("head-name").textContent = head + ", Department Head";
       document.getElementById("head-progress").textContent =
         "Progress: " + total + " points from " + times + ".";
     }
 
+    function addCells(row, values) {
+      values.forEach((value) => {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+    }
+
     function renderHr() {
       const joinerRows = document.getElementById("joiner-rows");
       const buddyRows = document.getElementById("buddy-rows");
+      const hrRows = document.getElementById("hr-rows");
       joinerRows.innerHTML = "";
       buddyRows.innerHTML = "";
-      joiners.forEach((person) => {
-        const row = document.createElement("tr");
-        [person.name, person.department, formatCommence(person.commence), person.head].forEach((value) => {
-          const cell = document.createElement("td");
-          cell.textContent = value;
-          row.appendChild(cell);
-        });
-        joinerRows.appendChild(row);
-      });
-      buddies.forEach((person) => {
-        const row = document.createElement("tr");
-        [person.name, person.department, person.joiner].forEach((value) => {
-          const cell = document.createElement("td");
-          cell.textContent = value;
-          row.appendChild(cell);
-        });
+      hrRows.innerHTML = "";
+      const pairs = staffRows.filter((person) => person.role.toLowerCase() !== "hr" && person.employee_name);
+      const admins = staffRows.filter((person) => person.role.toLowerCase() === "hr");
+      pairs.forEach((person) => {
+        const joiner = document.createElement("tr");
+        addCells(joiner, [
+          person.employee_name,
+          person.employee_email,
+          person.commence ? formatCommence(person.commence) : "",
+          person.head,
+          person.buddy_name
+        ]);
+        joinerRows.appendChild(joiner);
+        if (!person.buddy_name) return;
+        const buddy = document.createElement("tr");
+        addCells(buddy, [person.buddy_name, person.buddy_email, person.employee_name]);
         const action = document.createElement("td");
         const button = document.createElement("button");
         button.type = "button";
         button.className = "use-pair";
         button.textContent = "Show this pair";
-        button.addEventListener("click", () => usePair(person.name, person.joiner));
+        button.addEventListener("click", () => usePair(person.buddy_name, person.employee_name));
         action.appendChild(button);
-        row.appendChild(action);
-        buddyRows.appendChild(row);
+        buddy.appendChild(action);
+        buddyRows.appendChild(buddy);
+      });
+      admins.forEach((person) => {
+        const row = document.createElement("tr");
+        addCells(row, [person.employee_name, person.employee_email]);
+        hrRows.appendChild(row);
       });
       const activityRows = document.getElementById("activity-rows");
       activityRows.innerHTML = "";
@@ -1337,6 +1456,7 @@
         });
         activityRows.appendChild(row);
       });
+      renderHrHistory();
     }
 
     function usePair(buddy, joiner) {
@@ -1359,10 +1479,12 @@
 
     function showView(name) {
       const buddyOn = name === "buddy";
+      document.getElementById("login-view").hidden = true;
       document.getElementById("buddy-view").hidden = !buddyOn;
       document.getElementById("hr-view").hidden = buddyOn;
-      document.getElementById("show-buddy").classList.toggle("on", buddyOn);
-      document.getElementById("show-hr").classList.toggle("on", !buddyOn);
+      document.getElementById("score").hidden = !buddyOn;
+      document.getElementById("session-bar").hidden = false;
+      document.getElementById("back-hr").hidden = !(session && session.role === "hr" && buddyOn);
       if (buddyOn) {
         document.getElementById("hr-redeem-pop").hidden = true;
         showBuddyHome();
@@ -1372,6 +1494,74 @@
         closeReminder();
         showHrNotice();
       }
+    }
+
+    function showLogin() {
+      session = null;
+      sessionStorage.removeItem("buddy-points-email");
+      document.getElementById("login-view").hidden = false;
+      document.getElementById("buddy-view").hidden = true;
+      document.getElementById("hr-view").hidden = true;
+      document.getElementById("score").hidden = true;
+      document.getElementById("session-bar").hidden = true;
+      document.getElementById("hr-redeem-pop").hidden = true;
+      document.getElementById("buddy-redeem-pop").hidden = true;
+      closeReminder();
+    }
+
+    function findAccount(email) {
+      const value = email.trim().toLowerCase();
+      const hr = staffRows.find((row) => row.role.toLowerCase() === "hr" && row.employee_email.toLowerCase() === value);
+      if (hr) return { role: "hr", name: hr.employee_name, email: hr.employee_email };
+      const buddy = staffRows.find((row) => row.buddy_email.toLowerCase() === value);
+      if (buddy) {
+        return {
+          role: "buddy",
+          name: buddy.buddy_name,
+          email: buddy.buddy_email,
+          joiner: buddy.employee_name,
+          joinerEmail: buddy.employee_email
+        };
+      }
+      const joiner = staffRows.find((row) => row.employee_email.toLowerCase() === value);
+      if (joiner) return { role: "joiner", name: joiner.employee_name, email: joiner.employee_email };
+      return null;
+    }
+
+    function setLoginMessage(text, kind) {
+      const note = document.getElementById("login-message");
+      note.textContent = text || "";
+      note.className = "message" + (text ? " show" : "") + (kind ? " " + kind : "");
+    }
+
+    function enterBuddy(account) {
+      session = account;
+      sessionStorage.setItem("buddy-points-email", account.email);
+      document.getElementById("session-label").textContent = account.name + " · Buddy";
+      usePair(account.name, account.joiner);
+    }
+
+    function enterHr(account) {
+      session = account;
+      sessionStorage.setItem("buddy-points-email", account.email);
+      document.getElementById("session-label").textContent = account.name + " · HR";
+      renderHr();
+      showView("hr");
+    }
+
+    function signIn(email) {
+      const account = findAccount(email);
+      if (!account) {
+        setLoginMessage("This email is not on the staff list.", "warn");
+        return;
+      }
+      if (account.role === "joiner") {
+        setLoginMessage(account.name + " is a new joiner. Sign in with a buddy or HR email.", "warn");
+        return;
+      }
+      setLoginMessage("");
+      if (account.role === "hr") enterHr(account);
+      else enterBuddy(account);
     }
 
     function rowsToObjects(rows) {
@@ -1539,15 +1729,61 @@
       return sheets;
     }
 
-    async function readWorkbook(file) {
-      const sheets = await readSheets(file);
-      if (!sheets["new joiners"] || !sheets["buddies"]) {
-        throw new Error("Use the template with sheets named New joiners and Buddies.");
+    function sheetLooksLikeStaff(rows) {
+      const headers = (rows[0] || []).map((cell) => String(cell).trim().toLowerCase());
+      return headers.includes("employee_email") && headers.includes("role");
+    }
+
+    function staffFromSheets(sheets) {
+      const named = sheets.employees;
+      const rows = named && sheetLooksLikeStaff(named)
+        ? named
+        : Object.keys(sheets).map((key) => sheets[key]).find(sheetLooksLikeStaff);
+      if (!rows) return [];
+      return rowsToObjects(rows).map((row) => ({
+        role: String(row.role || "").trim(),
+        employee_name: String(row.employee_name || "").trim(),
+        employee_email: String(row.employee_email || "").trim(),
+        buddy_name: String(row.buddy_name || "").trim(),
+        buddy_email: String(row.buddy_email || "").trim(),
+        commence: excelDate(row["commence date"] || row.commence || ""),
+        head: String(row["department head"] || row.head || "").trim()
+      })).filter((row) => row.employee_email);
+    }
+
+    function applyStaff(rows) {
+      staffRows = rows;
+      const pairs = rows.filter((row) => row.role.toLowerCase() !== "hr");
+      joiners = pairs.map((row) => ({
+        name: row.employee_name,
+        department: "",
+        commence: row.commence,
+        head: row.head,
+        email: row.employee_email
+      }));
+      buddies = pairs.filter((row) => row.buddy_name).map((row) => ({
+        name: row.buddy_name,
+        department: "",
+        joiner: row.employee_name,
+        email: row.buddy_email
+      }));
+      renderHr();
+    }
+
+    async function loadStaffFile() {
+      const urls = ["employees.xlsx", "../side-by-side/employees.xlsx"];
+      for (let i = 0; i < urls.length; i += 1) {
+        try {
+          const response = await fetch(urls[i]);
+          if (!response.ok) continue;
+          const file = new File([await response.blob()], "employees.xlsx");
+          const rows = staffFromSheets(await readSheets(file));
+          if (rows.length) return rows;
+        } catch (error) {
+          continue;
+        }
       }
-      return {
-        joiners: rowsToObjects(sheets["new joiners"]),
-        buddies: rowsToObjects(sheets["buddies"])
-      };
+      return embeddedStaff;
     }
 
     function pointsFromCell(value) {
@@ -1683,8 +1919,12 @@
       renderTasks();
     });
 
-    document.getElementById("show-buddy").addEventListener("click", () => showView("buddy"));
-    document.getElementById("show-hr").addEventListener("click", () => showView("hr"));
+    document.getElementById("login-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      signIn(document.getElementById("login-email").value);
+    });
+    document.getElementById("sign-out").addEventListener("click", showLogin);
+    document.getElementById("back-hr").addEventListener("click", () => showView("hr"));
     document.getElementById("open-redeem").addEventListener("click", openRedeemPage);
     document.getElementById("buddy-redeem-exit").addEventListener("click", () => {
       document.getElementById("buddy-redeem-pop").hidden = true;
@@ -1719,13 +1959,22 @@
       const note = document.getElementById("hr-message");
       if (!file) return;
       try {
-        const lists = await readWorkbook(file);
-        applyImportedLists(lists.joiners, lists.buddies);
-        note.className = "hr-message";
-        note.textContent = "Imported " + joiners.length + " new joiners and " + buddies.length + " buddies from " + file.name + ".";
+        const sheets = await readSheets(file);
+        const staff = staffFromSheets(sheets);
+        if (staff.length) {
+          applyStaff(staff);
+          note.className = "hr-message";
+          note.textContent = "Loaded " + staff.length + " people from " + file.name + ". Buddy and HR sign-in now uses this list.";
+          return;
+        }
+        if (!sheets["new joiners"] || !sheets["buddies"]) {
+          throw new Error("missing sheets");
+        }
+        note.className = "hr-message warn";
+        note.textContent = file.name + " is the pair template. Sign-in still uses the staff email list, with buddy and HR emails.";
       } catch (error) {
         note.className = "hr-message warn";
-        note.textContent = "That Excel file could not be imported. Use the template with the New joiners and Buddies sheets.";
+        note.textContent = "That Excel file could not be imported. Use the staff list or the New joiners and Buddies template.";
       }
       event.target.value = "";
     });
@@ -1738,12 +1987,21 @@
       closeReminder();
     });
 
-    renderIdentity();
-    renderHr();
     renderTasks();
     renderPrizes();
-    renderProgress();
-    openReminder();
+    document.getElementById("buddy-view").hidden = true;
+    document.getElementById("hr-view").hidden = true;
+    document.getElementById("score").hidden = true;
+    closeReminder();
+    loadStaffFile().then((rows) => {
+      applyStaff(rows);
+      const saved = sessionStorage.getItem("buddy-points-email");
+      if (!saved) return;
+      const account = findAccount(saved);
+      if (!account || account.role === "joiner") return;
+      if (account.role === "hr") enterHr(account);
+      else enterBuddy(account);
+    });
   </script>
 </body>
 </html>
