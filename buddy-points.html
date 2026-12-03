@@ -513,7 +513,64 @@
       color: var(--muted);
       font-size: 13px;
       font-weight: 700;
+      line-height: 1.3;
     }
+
+    .redeem-meter {
+      margin-top: 18px;
+      padding: 16px 18px 18px;
+      background: var(--card);
+      border-radius: 18px;
+    }
+
+    .meter-kicker {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .meter-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .meter-label, .meter-count { margin: 0; font-weight: 800; }
+
+    .meter-label { font-size: 18px; letter-spacing: -0.02em; }
+
+    .meter-count {
+      color: var(--muted);
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .meter-track, .prize-meter {
+      overflow: hidden;
+      border-radius: 999px;
+      background: #efe7c2;
+    }
+
+    .meter-track { height: 18px; }
+
+    .meter-fill, .prize-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--orange), var(--green));
+    }
+
+    .prize-meter { height: 8px; margin-top: 10px; }
+
+    .prize.reached .prize-fill,
+    .prize.redeemed .prize-fill { background: var(--green); }
+
+    .prize.redeemed .prize-meter { background: #e4decc; }
 
     .later {
       margin-top: 16px;
@@ -851,6 +908,17 @@
           <p class="date-line progress-line" id="head-progress">Progress: 0 points from 0 recorded activities.</p>
         </div>
       </div>
+
+      <section class="redeem-meter" id="redeem-meter" aria-label="Points needed to redeem the next prize">
+        <p class="meter-kicker">Next prize</p>
+        <div class="meter-top">
+          <p class="meter-label" id="redeem-progress-label">20 more points to redeem Wireless earbuds</p>
+          <p class="meter-count" id="redeem-progress-count">0 / 20 pts</p>
+        </div>
+        <div class="meter-track" id="redeem-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0" aria-valuetext="20 more points to redeem Wireless earbuds">
+          <div class="meter-fill" id="redeem-progress-fill"></div>
+        </div>
+      </section>
 
     <div class="layout">
       <section class="tasks" aria-label="Buddy activities">
@@ -1233,14 +1301,16 @@
         name.textContent = prize.name;
         const need = document.createElement("span");
         need.className = "need";
-        need.textContent = claimed ? "Redeemed" : reached ? "Ready · " + prize.points + " pts" : prize.points + " pts";
+        need.textContent = prizeNeedText(prize);
         const button = document.createElement("button");
         button.type = "button";
         button.className = "redeem-now";
         button.textContent = claimed ? "Redeemed" : "Redeem prize";
         button.disabled = !reached || claimed;
         button.addEventListener("click", () => redeemPrize(prize));
-        card.append(rank, name, need, button);
+        card.append(rank, name, need);
+        appendPrizeMeter(card, prize);
+        card.appendChild(button);
         redeemList.appendChild(card);
       });
     }
@@ -1302,18 +1372,93 @@
       document.getElementById("buddy-redeem-pop").hidden = false;
     }
 
+    function nextPrizeGoal() {
+      return prizes.slice().reverse().find((prize) => prize.points > total && !redeemed.has(prize.rank));
+    }
+
+    function pointsLeft(prize) {
+      return Math.max(0, prize.points - total);
+    }
+
+    function progressPercent(prize) {
+      if (!prize || prize.points <= 0) return 0;
+      return Math.max(0, Math.min(100, Math.round((total / prize.points) * 100)));
+    }
+
+    function pointsWord(count) {
+      return count === 1 ? "1 more point" : count + " more points";
+    }
+
+    function prizeNeedText(prize) {
+      if (redeemed.has(prize.rank)) return "Redeemed";
+      const left = pointsLeft(prize);
+      if (left === 0) return "Ready to redeem";
+      return left.toLocaleString() + " points to go";
+    }
+
+    function fillMeter(track, fill, percent, valueNow, valueMax, valueText) {
+      fill.style.width = percent + "%";
+      track.setAttribute("aria-valuenow", String(valueNow));
+      track.setAttribute("aria-valuemax", String(valueMax));
+      track.setAttribute("aria-valuetext", valueText);
+    }
+
+    function renderRedeemProgress(next) {
+      const label = document.getElementById("redeem-progress-label");
+      const count = document.getElementById("redeem-progress-count");
+      const track = document.getElementById("redeem-progress-bar");
+      const fill = document.getElementById("redeem-progress-fill");
+      if (!next) {
+        const done = redeemed.size === prizes.length;
+        const text = done
+          ? "Every prize on this list is redeemed."
+          : "You have enough points to redeem every prize.";
+        label.textContent = text;
+        count.textContent = total + " pts";
+        fillMeter(track, fill, 100, total, total || 1, text);
+        return;
+      }
+      const left = pointsLeft(next);
+      const text = pointsWord(left) + " to redeem " + next.name;
+      label.textContent = text;
+      count.textContent = total + " / " + next.points + " pts";
+      fillMeter(track, fill, progressPercent(next), total, next.points, text);
+    }
+
+    function appendPrizeMeter(card, prize) {
+      const meter = document.createElement("div");
+      meter.className = "prize-meter";
+      meter.setAttribute("role", "progressbar");
+      meter.setAttribute("aria-valuemin", "0");
+      meter.setAttribute("aria-label", prize.name);
+      const fill = document.createElement("div");
+      fill.className = "prize-fill";
+      meter.appendChild(fill);
+      const claimed = redeemed.has(prize.rank);
+      const percent = claimed ? 100 : progressPercent(prize);
+      const text = prizeNeedText(prize);
+      fillMeter(meter, fill, percent, Math.min(total, prize.points), prize.points, text);
+      card.appendChild(meter);
+    }
+
     function renderPrizes() {
-      const next = prizes.slice().reverse().find((prize) => prize.points > total && !redeemed.has(prize.rank));
+      const next = nextPrizeGoal();
       prizeList.innerHTML = "";
       prizes.forEach((prize) => {
         const card = document.createElement("article");
         const reached = total >= prize.points;
         const claimed = redeemed.has(prize.rank);
         card.className = "prize" + (claimed ? " redeemed" : reached ? " reached" : "") + (!reached && next && next.rank === prize.rank ? " next" : "");
-        card.innerHTML = '<span class="prize-rank"></span><strong></strong><span class="need"></span>';
-        card.querySelector(".prize-rank").textContent = prize.rank + " prize";
-        card.querySelector("strong").textContent = prize.name;
-        card.querySelector(".need").textContent = claimed ? "Redeemed" : reached ? "Reached" : prize.points + " pts";
+        const rank = document.createElement("span");
+        rank.className = "prize-rank";
+        rank.textContent = prize.rank + " prize";
+        const name = document.createElement("strong");
+        name.textContent = prize.name;
+        const need = document.createElement("span");
+        need.className = "need";
+        need.textContent = prizeNeedText(prize);
+        card.append(rank, name, need);
+        appendPrizeMeter(card, prize);
         prizeList.appendChild(card);
       });
       if (!next && redeemed.size === prizes.length) {
@@ -1325,6 +1470,7 @@
       } else {
         prizeStatus.textContent = "You have " + total + " points. Next is the " + next.rank + " prize, " + next.name + ", at " + next.points + " points.";
       }
+      renderRedeemProgress(next);
       renderRedeemEntry();
     }
 
