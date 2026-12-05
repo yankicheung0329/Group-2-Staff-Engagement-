@@ -683,6 +683,15 @@
 
     .staff-initials.show { display: flex; }
 
+    .list-photo {
+      width: 52px;
+      height: 52px;
+      object-fit: cover;
+      border-radius: 12px;
+      display: block;
+      background: #fff;
+    }
+
     .reminder {
       position: fixed;
       inset: 0;
@@ -981,7 +990,7 @@
           <h2>New joiners</h2>
           <table class="hr-table">
             <thead>
-              <tr><th>New joiner</th><th>Email</th><th>Commence date</th><th>Department head</th><th>Buddy</th></tr>
+              <tr><th>Photo</th><th>New joiner</th><th>Email</th><th>Commence date</th><th>Department head</th><th>Buddy</th></tr>
             </thead>
             <tbody id="joiner-rows"></tbody>
           </table>
@@ -1516,8 +1525,14 @@
       document.getElementById("photo-label").textContent = "Photo with " + activeJoiner;
       const photo = document.getElementById("staff-photo");
       const initials = document.getElementById("staff-initials");
-      if (activeJoiner === "Jamie Lee") {
+      if (joiner && joiner.photo) {
         photo.hidden = false;
+        photo.src = joiner.photo;
+        photo.alt = activeJoiner + ", new joiner";
+        initials.classList.remove("show");
+      } else if (activeJoiner === "Jamie Lee") {
+        photo.hidden = false;
+        photo.src = "jamie-lee.png";
         photo.alt = activeJoiner + ", new joiner";
         initials.classList.remove("show");
       } else {
@@ -1565,6 +1580,15 @@
       const admins = staffRows.filter((person) => person.role.toLowerCase() === "hr");
       pairs.forEach((person) => {
         const joiner = document.createElement("tr");
+        const photoCell = document.createElement("td");
+        if (person.photo) {
+          const img = document.createElement("img");
+          img.className = "list-photo";
+          img.src = person.photo;
+          img.alt = person.employee_name;
+          photoCell.appendChild(img);
+        }
+        joiner.appendChild(photoCell);
         addCells(joiner, [
           person.employee_name,
           person.employee_email,
@@ -1854,6 +1878,16 @@
       return rows;
     }
 
+    function relationshipTarget(rels, id) {
+      const tags = rels.match(/<Relationship\b[^>]*>/g) || [];
+      for (let index = 0; index < tags.length; index += 1) {
+        if (tags[index].indexOf('Id="' + id + '"') === -1) continue;
+        const target = tags[index].match(/Target="([^"]+)"/);
+        return target ? target[1] : "";
+      }
+      return "";
+    }
+
     async function readSheets(file) {
       const files = await unzip(await file.arrayBuffer());
       const text = (name) => new TextDecoder().decode(files[name]);
@@ -1866,13 +1900,67 @@
       while ((sheetMatch = sheetRe.exec(workbook))) {
         const tag = sheetMatch[1];
         const name = tag.match(/name="([^"]+)"/);
-        const id = tag.match(/\bid="([^"]+)"/);
-        const rel = id && rels.match(new RegExp('Id="' + id[1] + '"[^>]*Target="([^"]+)"'));
-        if (!name || !rel) continue;
-        const target = rel[1].replace(/^\//, "").replace(/^xl\//, "");
-        sheets[name[1].trim().toLowerCase()] = parseSheet(text("xl/" + target), strings);
+        const id = tag.match(/\br:id="([^"]+)"/i);
+        const target = id && relationshipTarget(rels, id[1]);
+        if (!name || !target) continue;
+        const sheetPath = target.replace(/^\//, "").replace(/^xl\//, "");
+        const parsed = parseSheet(text("xl/" + sheetPath), strings);
+        parsed.photos = photosByRow(files, "xl/" + sheetPath);
+        sheets[name[1].trim().toLowerCase()] = parsed;
       }
       return sheets;
+    }
+
+    function bytesToDataUrl(bytes, name) {
+      const type = /\.png$/i.test(name) ? "image/png" : "image/jpeg";
+      let binary = "";
+      for (let index = 0; index < bytes.length; index += 8192) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(index, index + 8192));
+      }
+      return "data:" + type + ";base64," + btoa(binary);
+    }
+
+    function workbookText(files, name) {
+      const key = String(name || "").replace(/^\//, "");
+      const bytes = files[key];
+      return bytes ? new TextDecoder().decode(bytes) : "";
+    }
+
+    function resolveZipPath(baseFile, target) {
+      const clean = String(target || "").replace(/^\//, "");
+      if (clean.startsWith("xl/")) return clean;
+      const parts = baseFile.split("/").slice(0, -1);
+      clean.split("/").forEach((part) => {
+        if (part === "..") parts.pop();
+        else if (part && part !== ".") parts.push(part);
+      });
+      return parts.join("/");
+    }
+
+    function photosByRow(files, sheetPath) {
+      const sheetRels = workbookText(files, sheetPath.replace(/([^/]+)$/, "_rels/$1") + ".rels");
+      const drawingMatch = sheetRels.match(/Target="([^"]*drawing[^"]+)"/);
+      if (!drawingMatch) return {};
+      const drawingPath = resolveZipPath(sheetPath, drawingMatch[1]);
+      const drawing = workbookText(files, drawingPath);
+      const drawingRels = workbookText(files, drawingPath.replace(/([^/]+)$/, "_rels/$1") + ".rels");
+      const targets = {};
+      const relRe = /Id="([^"]+)"[^>]*Target="([^"]+)"|Target="([^"]+)"[^>]*Id="([^"]+)"/g;
+      let rel;
+      while ((rel = relRe.exec(drawingRels))) {
+        const id = rel[1] || rel[4];
+        const target = rel[2] || rel[3];
+        if (id && target) targets[id] = target;
+      }
+      const photos = {};
+      const anchorRe = /<(?:oneCellAnchor|twoCellAnchor)\b[\s\S]*?<row>(\d+)<\/row>[\s\S]*?r:embed="([^"]+)"[\s\S]*?<\/(?:oneCellAnchor|twoCellAnchor)>/g;
+      let anchor;
+      while ((anchor = anchorRe.exec(drawing))) {
+        const media = resolveZipPath(drawingPath, targets[anchor[2]] || "");
+        const bytes = files[media];
+        if (bytes) photos[Number(anchor[1])] = bytesToDataUrl(bytes, media);
+      }
+      return photos;
     }
 
     function sheetLooksLikeStaff(rows) {
@@ -1886,14 +1974,15 @@
         ? named
         : Object.keys(sheets).map((key) => sheets[key]).find(sheetLooksLikeStaff);
       if (!rows) return [];
-      return rowsToObjects(rows).map((row) => ({
+      return rowsToObjects(rows).map((row, index) => ({
         role: String(row.role || "").trim(),
         employee_name: String(row.employee_name || "").trim(),
         employee_email: String(row.employee_email || "").trim(),
         buddy_name: String(row.buddy_name || "").trim(),
         buddy_email: String(row.buddy_email || "").trim(),
         commence: excelDate(row["commence date"] || row.commence || ""),
-        head: String(row["department head"] || row.head || "").trim()
+        head: String(row["department head"] || row.head || "").trim(),
+        photo: (rows.photos && rows.photos[index + 1]) || ""
       })).filter((row) => row.employee_email);
     }
 
@@ -1905,7 +1994,8 @@
         department: "",
         commence: row.commence,
         head: row.head,
-        email: row.employee_email
+        email: row.employee_email,
+        photo: row.photo || ""
       }));
       buddies = pairs.filter((row) => row.buddy_name).map((row) => ({
         name: row.buddy_name,
@@ -1920,7 +2010,7 @@
       const urls = ["employees.xlsx", "../side-by-side/employees.xlsx"];
       for (let i = 0; i < urls.length; i += 1) {
         try {
-          const response = await fetch(urls[i]);
+          const response = await fetch(urls[i], { cache: "no-store" });
           if (!response.ok) continue;
           const file = new File([await response.blob()], "employees.xlsx");
           const rows = staffFromSheets(await readSheets(file));
