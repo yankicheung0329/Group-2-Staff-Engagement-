@@ -624,9 +624,11 @@
     .file-btn, .link-btn {
       display: inline-block;
       padding: 10px 14px;
+      border: 0;
       border-radius: 12px;
       background: var(--green);
       color: #fff;
+      font: inherit;
       font-weight: 800;
       text-decoration: none;
       cursor: pointer;
@@ -988,6 +990,14 @@
         </div>
         <div class="hr-block">
           <h2>Prize redemptions</h2>
+          <p class="hr-note">Download the current redemption list, edit it, then import the Excel file.</p>
+          <div class="hr-actions">
+            <button class="link-btn" id="download-redemptions" type="button">Download Excel</button>
+            <label class="file-btn">Import Excel
+              <input id="redemption-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+          </div>
+          <p class="hr-message" id="redemption-message" role="status"></p>
           <p class="hr-note" id="hr-redeem-empty">No prizes redeemed yet.</p>
           <table class="hr-table" id="hr-redeem-table" hidden>
             <thead>
@@ -1029,6 +1039,23 @@
               <tr><th>Name</th><th>Email</th></tr>
             </thead>
             <tbody id="hr-rows"></tbody>
+          </table>
+        </div>
+        <div class="hr-block">
+          <h2>Prize list</h2>
+          <p class="hr-note">Download the current prize list, edit the prizes and redeem points, then import the Excel file.</p>
+          <div class="hr-actions">
+            <button class="link-btn" id="download-prizes" type="button">Download Excel</button>
+            <label class="file-btn">Import Excel
+              <input id="prize-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+          </div>
+          <p class="hr-message" id="prize-message" role="status"></p>
+          <table class="hr-table">
+            <thead>
+              <tr><th>Rank</th><th>Prize</th><th>Points</th></tr>
+            </thead>
+            <tbody id="prize-rows"></tbody>
           </table>
         </div>
       </section>
@@ -1276,7 +1303,7 @@
           : "You have enough points for " + ready.length + " prizes. Open the redeem page to claim one.";
         return;
       }
-      const next = prizes.slice().reverse().find((prize) => !redeemed.has(prize.rank) && prize.points > total);
+      const next = nearestPrize();
       note.textContent = next
         ? "This opens when you reach " + next.points + " points for " + next.name + "."
         : "You have redeemed every prize on this list.";
@@ -1372,8 +1399,14 @@
       document.getElementById("buddy-redeem-pop").hidden = false;
     }
 
+    function nearestPrize() {
+      return prizes
+        .filter((prize) => prize.points > total && !redeemed.has(prize.rank))
+        .sort((a, b) => a.points - b.points)[0] || null;
+    }
+
     function nextPrizeGoal() {
-      return prizes.slice().reverse().find((prize) => prize.points > total && !redeemed.has(prize.rank));
+      return nearestPrize();
     }
 
     function pointsLeft(prize) {
@@ -1601,6 +1634,13 @@
           row.appendChild(cell);
         });
         activityRows.appendChild(row);
+      });
+      const prizeRows = document.getElementById("prize-rows");
+      prizeRows.innerHTML = "";
+      prizes.forEach((prize) => {
+        const row = document.createElement("tr");
+        addCells(row, [prize.rank, prize.name, prize.points + " pts"]);
+        prizeRows.appendChild(row);
       });
       renderHrHistory();
     }
@@ -1932,6 +1972,247 @@
       return embeddedStaff;
     }
 
+    function xmlEscape(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function columnLetter(index) {
+      let n = index + 1;
+      let letters = "";
+      while (n > 0) {
+        const rem = (n - 1) % 26;
+        letters = String.fromCharCode(65 + rem) + letters;
+        n = Math.floor((n - 1) / 26);
+      }
+      return letters;
+    }
+
+    function crc32(bytes) {
+      if (!crc32.table) {
+        const table = [];
+        for (let n = 0; n < 256; n += 1) {
+          let crc = n;
+          for (let bit = 0; bit < 8; bit += 1) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+          table.push(crc >>> 0);
+        }
+        crc32.table = table;
+      }
+      let crc = 0xffffffff;
+      bytes.forEach((byte) => {
+        crc = crc32.table[(crc ^ byte) & 255] ^ (crc >>> 8);
+      });
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    function u16(value) {
+      return new Uint8Array([value & 255, (value >> 8) & 255]);
+    }
+
+    function u32(value) {
+      return new Uint8Array([value & 255, (value >> 8) & 255, (value >> 16) & 255, (value >>> 24) & 255]);
+    }
+
+    function concatBytes(parts) {
+      const length = parts.reduce((sum, part) => sum + part.length, 0);
+      const out = new Uint8Array(length);
+      let offset = 0;
+      parts.forEach((part) => {
+        out.set(part, offset);
+        offset += part.length;
+      });
+      return out;
+    }
+
+    function zipStore(files) {
+      const encoder = new TextEncoder();
+      const locals = [];
+      const central = [];
+      let offset = 0;
+      files.forEach((file) => {
+        const name = encoder.encode(file.name);
+        const data = encoder.encode(file.text);
+        const crc = crc32(data);
+        const local = concatBytes([
+          u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0),
+          u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0),
+          name, data
+        ]);
+        locals.push(local);
+        central.push(concatBytes([
+          u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0),
+          u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0),
+          u16(0), u16(0), u32(0), u32(offset), name
+        ]));
+        offset += local.length;
+      });
+      const directory = concatBytes(central);
+      const end = concatBytes([
+        u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length),
+        u32(directory.length), u32(offset), u16(0)
+      ]);
+      return concatBytes(locals.concat([directory, end]));
+    }
+
+    function sheetXml(rows) {
+      const body = rows.map((row, rowIndex) => {
+        const cells = row.map((value, column) => {
+          const ref = columnLetter(column) + (rowIndex + 1);
+          return '<c r="' + ref + '" t="inlineStr"><is><t>' + xmlEscape(value) + '</t></is></c>';
+        }).join("");
+        return '<row r="' + (rowIndex + 1) + '">' + cells + '</row>';
+      }).join("");
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+        body + '</sheetData></worksheet>';
+    }
+
+    function downloadXlsx(filename, rows, sheetName) {
+      const bytes = zipStore([
+        {
+          name: "[Content_Types].xml",
+          text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+            '<Default Extension="xml" ContentType="application/xml"/>' +
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+            '</Types>'
+        },
+        {
+          name: "_rels/.rels",
+          text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+            '</Relationships>'
+        },
+        {
+          name: "xl/workbook.xml",
+          text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+            '<sheets><sheet name="' + xmlEscape(sheetName || "Sheet1") + '" sheetId="1" r:id="rId1"/></sheets></workbook>'
+        },
+        {
+          name: "xl/_rels/workbook.xml.rels",
+          text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+            '</Relationships>'
+        },
+        { name: "xl/worksheets/sheet1.xml", text: sheetXml(rows) }
+      ]);
+      const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadRedemptions() {
+      const rows = [["Buddy", "New joiner", "Rank", "Prize"]];
+      hrHistory.forEach((item) => rows.push([item.buddy, item.joiner, item.rank, item.name]));
+      downloadXlsx("prize-redemptions.xlsx", rows, "Prize redemptions");
+    }
+
+    function applyRedemptionList(rows) {
+      const header = (rows[0] || []).map((cell) => String(cell).trim().toLowerCase());
+      const hasHeader = header.some((cell) => /buddy|joiner|prize|rank/.test(cell));
+      const body = hasHeader ? rows.slice(1) : rows;
+      const buddyCol = hasHeader ? header.findIndex((cell) => cell.includes("buddy")) : 0;
+      const joinerCol = hasHeader ? header.findIndex((cell) => cell.includes("joiner")) : 1;
+      const rankCol = hasHeader ? header.findIndex((cell) => cell.includes("rank")) : 2;
+      const prizeCol = hasHeader ? header.findIndex((cell) => cell.includes("prize") || cell === "name") : 3;
+      const next = [];
+      const seen = new Set();
+      body.forEach((row) => {
+        const buddy = String(row[buddyCol] || "").trim();
+        const joiner = String(row[joinerCol] || "").trim();
+        let rank = rankCol >= 0 ? String(row[rankCol] || "").trim() : "";
+        let name = prizeCol >= 0 ? String(row[prizeCol] || "").trim() : "";
+        if ((!rank || rank === name) && name.includes("·")) {
+          const parts = name.split(/\s*·\s*/);
+          rank = parts.shift();
+          name = parts.join(" · ");
+        }
+        if (!rank) {
+          const match = prizes.find((prize) => prize.name.toLowerCase() === name.toLowerCase());
+          rank = match ? match.rank : "";
+        }
+        if (!buddy || !joiner || !rank || !name) return;
+        const key = buddy.toLowerCase() + "|" + rank.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        next.push({ buddy, joiner, rank, name });
+      });
+      const hasContent = body.some((row) => row.some((cell) => String(cell || "").trim()));
+      if (!next.length && hasContent) throw new Error("The redemption list has no usable rows.");
+      hrHistory.splice(0, hrHistory.length, ...next);
+      saveActive();
+      const names = new Set(Object.keys(buddyStates));
+      if (activeBuddy) names.add(activeBuddy);
+      hrHistory.forEach((item) => names.add(item.buddy));
+      names.forEach((name) => {
+        if (!name) return;
+        const ranks = hrHistory.filter((item) => item.buddy === name).map((item) => item.rank);
+        if (!buddyStates[name]) {
+          buddyStates[name] = { completed: [], redeemed: ranks, records: [], total: 0, selectedId: null };
+          return;
+        }
+        buddyStates[name].redeemed = ranks;
+      });
+      redeemed.clear();
+      (buddyStates[activeBuddy] ? buddyStates[activeBuddy].redeemed : []).forEach((rank) => redeemed.add(rank));
+      renderPrizes();
+      renderHrHistory();
+    }
+
+    function ordinalRank(number) {
+      const mod100 = number % 100;
+      const suffix = mod100 >= 11 && mod100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[number % 10] || "th";
+      return number + suffix;
+    }
+
+    function downloadPrizes() {
+      const rows = [["Rank", "Prize", "Points"]];
+      prizes.forEach((prize) => rows.push([prize.rank, prize.name, String(prize.points)]));
+      downloadXlsx("prize-list.xlsx", rows, "Prize list");
+    }
+
+    function applyPrizeList(rows) {
+      const header = (rows[0] || []).map((cell) => String(cell).trim().toLowerCase());
+      const hasHeader = header.some((cell) => /rank|prize|point|name/.test(cell));
+      const body = hasHeader ? rows.slice(1) : rows;
+      const rankCol = hasHeader ? header.findIndex((cell) => cell.includes("rank")) : 0;
+      const nameCol = hasHeader ? header.findIndex((cell) => cell.includes("prize") || cell === "name") : 1;
+      const pointsCol = hasHeader ? header.findIndex((cell) => cell.includes("point")) : 2;
+      const next = [];
+      const used = new Set();
+      body.forEach((row) => {
+        const name = String(row[nameCol] || "").trim();
+        const points = pointsFromCell(row[pointsCol]);
+        let rank = rankCol >= 0 ? String(row[rankCol] || "").trim() : "";
+        if (!name || !points) return;
+        if (!rank) rank = ordinalRank(next.length + 1);
+        let unique = rank;
+        let copy = 2;
+        while (used.has(unique.toLowerCase())) {
+          unique = rank + " (" + copy + ")";
+          copy += 1;
+        }
+        used.add(unique.toLowerCase());
+        next.push({ rank: unique, name, points });
+      });
+      if (!next.length) throw new Error("The prize list has no usable rows.");
+      prizes.splice(0, prizes.length, ...next);
+      renderPrizes();
+      renderHr();
+    }
+
     function pointsFromCell(value) {
       const match = String(value).replace(/,/g, "").match(/\d+(?:\.\d+)?/);
       if (!match) return null;
@@ -2083,6 +2364,44 @@
         return;
       }
       document.getElementById("hr-redeem-pop").hidden = true;
+    });
+    document.getElementById("download-prizes").addEventListener("click", downloadPrizes);
+    document.getElementById("prize-file").addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      const note = document.getElementById("prize-message");
+      if (!file) return;
+      try {
+        const sheets = await readSheets(file);
+        const rows = Object.values(sheets)[0] || [];
+        applyPrizeList(rows);
+        note.className = "hr-message";
+        note.textContent = prizes.length === 1
+          ? "Imported 1 prize from " + file.name + "."
+          : "Imported " + prizes.length + " prizes from " + file.name + ".";
+      } catch (error) {
+        note.className = "hr-message warn";
+        note.textContent = "That Excel file could not be imported. Each row needs a prize and redeem points.";
+      }
+      event.target.value = "";
+    });
+    document.getElementById("download-redemptions").addEventListener("click", downloadRedemptions);
+    document.getElementById("redemption-file").addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      const note = document.getElementById("redemption-message");
+      if (!file) return;
+      try {
+        const sheets = await readSheets(file);
+        const rows = Object.values(sheets)[0] || [];
+        applyRedemptionList(rows);
+        note.className = "hr-message";
+        note.textContent = hrHistory.length === 1
+          ? "Imported 1 prize redemption from " + file.name + "."
+          : "Imported " + hrHistory.length + " prize redemptions from " + file.name + ".";
+      } catch (error) {
+        note.className = "hr-message warn";
+        note.textContent = "That Excel file could not be imported. Each row needs a buddy, a new joiner, a rank, and a prize.";
+      }
+      event.target.value = "";
     });
     document.getElementById("activity-file").addEventListener("change", async (event) => {
       const file = event.target.files && event.target.files[0];
