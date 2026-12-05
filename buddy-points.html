@@ -998,41 +998,6 @@
           </table>
         </div>
         <div class="hr-block">
-          <h2>Prize redemptions</h2>
-          <p class="hr-note">Download the current redemption list, edit it, then import the Excel file.</p>
-          <div class="hr-actions">
-            <button class="link-btn" id="download-redemptions" type="button">Download Excel</button>
-            <label class="file-btn">Import Excel
-              <input id="redemption-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-            </label>
-          </div>
-          <p class="hr-message" id="redemption-message" role="status"></p>
-          <p class="hr-note" id="hr-redeem-empty">No prizes redeemed yet.</p>
-          <table class="hr-table" id="hr-redeem-table" hidden>
-            <thead>
-              <tr><th>Buddy</th><th>New joiner</th><th>Prize</th></tr>
-            </thead>
-            <tbody id="hr-redeem-rows"></tbody>
-          </table>
-        </div>
-        <div class="hr-block">
-          <h2>Activities and points</h2>
-          <p class="hr-note">Import the latest activity and point list. Each row needs an activity, a suggested timeline, and points.</p>
-          <div class="hr-actions">
-            <a class="link-btn" href="activity-point-list.xlsx" download>Download Excel template</a>
-            <label class="file-btn">Import Excel
-              <input id="activity-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-            </label>
-          </div>
-          <p class="hr-message" id="activity-message" role="status"></p>
-          <table class="hr-table">
-            <thead>
-              <tr><th>Activity</th><th>Suggested timeline</th><th>Points</th></tr>
-            </thead>
-            <tbody id="activity-rows"></tbody>
-          </table>
-        </div>
-        <div class="hr-block">
           <h2>Buddies</h2>
           <table class="hr-table">
             <thead>
@@ -1051,6 +1016,23 @@
           </table>
         </div>
         <div class="hr-block">
+          <h2>Activities and points</h2>
+          <p class="hr-note">Import the latest activity and point list. Each row needs an activity, a suggested timeline, and points.</p>
+          <div class="hr-actions">
+            <a class="link-btn" href="activity-point-list.xlsx" download>Download Excel</a>
+            <label class="file-btn">Import Excel
+              <input id="activity-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+          </div>
+          <p class="hr-message" id="activity-message" role="status"></p>
+          <table class="hr-table">
+            <thead>
+              <tr><th>Activity</th><th>Suggested timeline</th><th>Points</th></tr>
+            </thead>
+            <tbody id="activity-rows"></tbody>
+          </table>
+        </div>
+        <div class="hr-block">
           <h2>Prize list</h2>
           <p class="hr-note">Download the current prize list, edit the prizes and redeem points, then import the Excel file.</p>
           <div class="hr-actions">
@@ -1065,6 +1047,20 @@
               <tr><th>Rank</th><th>Prize</th><th>Points</th></tr>
             </thead>
             <tbody id="prize-rows"></tbody>
+          </table>
+        </div>
+        <div class="hr-block">
+          <h2>Prize redemptions</h2>
+          <p class="hr-note">Download the current redemption list.</p>
+          <div class="hr-actions">
+            <button class="link-btn" id="download-redemptions" type="button">Download Excel</button>
+          </div>
+          <p class="hr-note" id="hr-redeem-empty">No prizes redeemed yet.</p>
+          <table class="hr-table" id="hr-redeem-table" hidden>
+            <thead>
+              <tr><th>Buddy</th><th>New joiner</th><th>Prize</th></tr>
+            </thead>
+            <tbody id="hr-redeem-rows"></tbody>
           </table>
         </div>
       </section>
@@ -1611,7 +1607,16 @@
       hrRows.innerHTML = "";
       const pairs = staffRows.filter((person) => person.role.toLowerCase() !== "hr" && person.employee_name);
       const admins = staffRows.filter((person) => person.role.toLowerCase() === "hr");
-      pairs.forEach((person) => {
+      const newestFirst = pairs.slice().sort((a, b) => {
+        const left = String(a.commence || "").slice(0, 10);
+        const right = String(b.commence || "").slice(0, 10);
+        const leftOk = /^\d{4}-\d{2}-\d{2}$/.test(left);
+        const rightOk = /^\d{4}-\d{2}-\d{2}$/.test(right);
+        if (leftOk && rightOk && left !== right) return right.localeCompare(left);
+        if (leftOk !== rightOk) return leftOk ? -1 : 1;
+        return a.employee_name.localeCompare(b.employee_name);
+      });
+      newestFirst.forEach((person) => {
         const joiner = document.createElement("tr");
         const photoCell = document.createElement("td");
         if (person.photo) {
@@ -1630,6 +1635,8 @@
           person.buddy_name
         ]);
         joinerRows.appendChild(joiner);
+      });
+      pairs.forEach((person) => {
         if (!person.buddy_name) return;
         const buddy = document.createElement("tr");
         addCells(buddy, [person.buddy_name, person.buddy_email, person.employee_name]);
@@ -2475,24 +2482,6 @@
       event.target.value = "";
     });
     document.getElementById("download-redemptions").addEventListener("click", downloadRedemptions);
-    document.getElementById("redemption-file").addEventListener("change", async (event) => {
-      const file = event.target.files && event.target.files[0];
-      const note = document.getElementById("redemption-message");
-      if (!file) return;
-      try {
-        const sheets = await readSheets(file);
-        const rows = Object.values(sheets)[0] || [];
-        applyRedemptionList(rows);
-        note.className = "hr-message";
-        note.textContent = hrHistory.length === 1
-          ? "Imported 1 prize redemption from " + file.name + "."
-          : "Imported " + hrHistory.length + " prize redemptions from " + file.name + ".";
-      } catch (error) {
-        note.className = "hr-message warn";
-        note.textContent = "That Excel file could not be imported. Each row needs a buddy, a new joiner, a rank, and a prize.";
-      }
-      event.target.value = "";
-    });
     document.getElementById("activity-file").addEventListener("change", async (event) => {
       const file = event.target.files && event.target.files[0];
       const note = document.getElementById("activity-message");
