@@ -439,6 +439,8 @@
     .prize {
       display: flex;
       flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
       padding: 12px;
       border-radius: 14px;
       background: #fff8dc;
@@ -491,11 +493,14 @@
     }
 
     .prize-photo {
-      width: 160px;
+      display: block;
+      width: 100%;
       height: 72px;
+      max-width: 100%;
       object-fit: contain;
-      object-position: left center;
-      margin: 2px 0 8px;
+      object-position: center;
+      margin: 0 0 8px;
+      padding: 6px;
       border-radius: 12px;
       background: #fff;
       border: 1px solid #f0e6cc;
@@ -520,6 +525,9 @@
 
     .prize-rank {
       display: inline-block;
+      align-self: flex-start;
+      width: auto;
+      max-width: 100%;
       margin-bottom: 6px;
       padding: 2px 8px;
       border-radius: 999px;
@@ -529,13 +537,20 @@
       font-weight: 800;
     }
 
+    .prize strong,
+    .prize .detail,
+    .prize .need {
+      max-width: 100%;
+      overflow-wrap: break-word;
+    }
+
     .prize strong {
       display: block;
       font-size: 15px;
       line-height: 1.25;
     }
 
-    .prize span {
+    .prize .need {
       display: block;
       margin-top: 4px;
       color: var(--muted);
