@@ -432,7 +432,7 @@
 
     .prize-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 10px;
     }
 
@@ -488,6 +488,34 @@
     .prize.next {
       background: #fff;
       border-color: var(--orange);
+    }
+
+    .prize-photo {
+      width: 160px;
+      height: 72px;
+      object-fit: contain;
+      object-position: left center;
+      margin: 2px 0 8px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid #f0e6cc;
+    }
+
+    .hr-prize-photo {
+      width: 36px;
+      height: 36px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #fff;
+      vertical-align: middle;
+    }
+
+    .prize .detail {
+      display: block;
+      margin-top: 2px;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 800;
     }
 
     .prize-rank {
@@ -1062,7 +1090,7 @@
           <p class="hr-message" id="prize-message" role="status"></p>
           <table class="hr-table">
             <thead>
-              <tr><th>Rank</th><th>Prize</th><th>Points</th></tr>
+              <tr><th></th><th>Rank</th><th>Prize</th><th>Offer</th><th>Points</th></tr>
             </thead>
             <tbody id="prize-rows"></tbody>
           </table>
@@ -1114,22 +1142,16 @@
 
   <script>
     const prizes = [
-      { rank: "1st", name: "Yamaha scooter", points: 1500 },
-      { rank: "2nd", name: "Travel package", points: 1000 },
-      { rank: "3rd", name: "Washing machine", points: 800 },
-      { rank: "4th", name: "Television", points: 650 },
-      { rank: "5th", name: "Refrigerator", points: 500 },
-      { rank: "6th", name: "Microwave", points: 400 },
-      { rank: "7th", name: "Suitcase", points: 320 },
-      { rank: "8th", name: "Suitcase", points: 260 },
-      { rank: "9th", name: "Suitcase", points: 210 },
-      { rank: "10th", name: "Suitcase", points: 160 },
-      { rank: "11th", name: "Thermo pot", points: 130 },
-      { rank: "12th", name: "Blender", points: 100 },
-      { rank: "13th", name: "Rice cooker", points: 80 },
-      { rank: "14th", name: "Standing fan", points: 50 },
-      { rank: "15th", name: "Smartwatch", points: 30 },
-      { rank: "16th", name: "Wireless earbuds", points: 20 }
+      { rank: "1st", name: "2-hr early release", detail: "× 2 times", points: 800, photo: "prizes/01.svg" },
+      { rank: "2nd", name: "KKday coupon", detail: "$300", points: 650, photo: "prizes/02.svg" },
+      { rank: "3rd", name: "Emperor Cinemas", detail: "Adult ticket × 2", points: 500, photo: "prizes/03.png" },
+      { rank: "4th", name: "Foodpanda voucher", detail: "$100", points: 360, photo: "prizes/04.svg" },
+      { rank: "5th", name: "Mannings voucher", detail: "$50", points: 300, photo: "prizes/05.svg" },
+      { rank: "6th", name: "Wellcome voucher", detail: "$50", points: 250, photo: "prizes/06.svg" },
+      { rank: "7th", name: "7-Eleven voucher", detail: "$30", points: 140, photo: "prizes/07.svg" },
+      { rank: "8th", name: "Pacific Coffee coupon", detail: "$25", points: 100, photo: "prizes/08.svg" },
+      { rank: "9th", name: "Starbucks coupon", detail: "$25", points: 70, photo: "prizes/09.svg" },
+      { rank: "10th", name: "McDonald's coupon", detail: "$20", points: 40, photo: "prizes/10.svg" }
     ];
 
     const tasks = [
@@ -1338,13 +1360,17 @@
         const need = document.createElement("span");
         need.className = "need";
         need.textContent = prizeNeedText(prize);
+        card.append(rank);
+        appendPrizeFace(card, prize);
+        card.append(name);
+        appendPrizeDetail(card, prize);
+        card.append(need);
         const button = document.createElement("button");
         button.type = "button";
         button.className = "redeem-now";
         button.textContent = claimed ? "Redeemed" : "Redeem prize";
         button.disabled = !reached || claimed;
         button.addEventListener("click", () => redeemPrize(prize));
-        card.append(rank, name, need);
         appendPrizeMeter(card, prize);
         card.appendChild(button);
         redeemList.appendChild(card);
@@ -1431,6 +1457,27 @@
       return count === 1 ? "1 more point" : count + " more points";
     }
 
+    function appendPrizeFace(card, prize) {
+      if (!prize.photo) return;
+      const photo = document.createElement("img");
+      photo.className = "prize-photo";
+      photo.src = prize.photo;
+      photo.alt = prize.name;
+      card.appendChild(photo);
+    }
+
+    function appendPrizeDetail(card, prize) {
+      if (!prize.detail) return;
+      const detail = document.createElement("span");
+      detail.className = "detail";
+      detail.textContent = prize.detail;
+      card.appendChild(detail);
+    }
+
+    function prizeSummary(prize) {
+      return prize.detail ? prize.name + " · " + prize.detail : prize.name;
+    }
+
     function prizeNeedText(prize) {
       if (redeemed.has(prize.rank)) return "Redeemed";
       const left = pointsLeft(prize);
@@ -1499,7 +1546,11 @@
         const need = document.createElement("span");
         need.className = "need";
         need.textContent = prizeNeedText(prize);
-        card.append(rank, name, need);
+        card.append(rank);
+        appendPrizeFace(card, prize);
+        card.append(name);
+        appendPrizeDetail(card, prize);
+        card.append(need);
         appendPrizeMeter(card, prize);
         prizeList.appendChild(card);
       });
@@ -1508,9 +1559,9 @@
       } else if (!next) {
         prizeStatus.textContent = "You have reached every sample prize goal.";
       } else if (total === 0) {
-        prizeStatus.textContent = "Record activities to move up this list. Next is the " + next.rank + " prize, " + next.name + ", at " + next.points + " points.";
+        prizeStatus.textContent = "Record activities to move up this list. Next is the " + next.rank + " prize, " + prizeSummary(next) + ", at " + next.points + " points.";
       } else {
-        prizeStatus.textContent = "You have " + total + " points. Next is the " + next.rank + " prize, " + next.name + ", at " + next.points + " points.";
+        prizeStatus.textContent = "You have " + total + " points. Next is the " + next.rank + " prize, " + prizeSummary(next) + ", at " + next.points + " points.";
       }
       renderRedeemProgress(next);
       renderRedeemEntry();
@@ -1663,7 +1714,16 @@
       prizeRows.innerHTML = "";
       prizes.forEach((prize) => {
         const row = document.createElement("tr");
-        addCells(row, [prize.rank, prize.name, prize.points + " pts"]);
+        const photoCell = document.createElement("td");
+        if (prize.photo) {
+          const photo = document.createElement("img");
+          photo.className = "hr-prize-photo";
+          photo.src = prize.photo;
+          photo.alt = "";
+          photoCell.appendChild(photo);
+        }
+        row.appendChild(photoCell);
+        addCells(row, [prize.rank, prize.name, prize.detail || "", prize.points + " pts"]);
         prizeRows.appendChild(row);
       });
       renderHrHistory();
@@ -2268,8 +2328,8 @@
     }
 
     function downloadPrizes() {
-      const rows = [["Rank", "Prize", "Points"]];
-      prizes.forEach((prize) => rows.push([prize.rank, prize.name, String(prize.points)]));
+      const rows = [["Rank", "Prize", "Offer", "Points"]];
+      prizes.forEach((prize) => rows.push([prize.rank, prize.name, prize.detail || "", String(prize.points)]));
       downloadXlsx("prize-list.xlsx", rows, "Prize list");
     }
 
@@ -2279,7 +2339,8 @@
       const body = hasHeader ? rows.slice(1) : rows;
       const rankCol = hasHeader ? header.findIndex((cell) => cell.includes("rank")) : 0;
       const nameCol = hasHeader ? header.findIndex((cell) => cell.includes("prize") || cell === "name") : 1;
-      const pointsCol = hasHeader ? header.findIndex((cell) => cell.includes("point")) : 2;
+      const pointsCol = hasHeader ? header.findIndex((cell) => cell.includes("point")) : 3;
+      const detailCol = hasHeader ? header.findIndex((cell) => /offer|detail|value/.test(cell)) : 2;
       const next = [];
       const used = new Set();
       body.forEach((row) => {
@@ -2295,7 +2356,15 @@
           copy += 1;
         }
         used.add(unique.toLowerCase());
-        next.push({ rank: unique, name, points });
+        const previous = prizes.find((prize) => prize.name.toLowerCase() === name.toLowerCase());
+        const detail = detailCol >= 0 ? String(row[detailCol] || "").trim() : "";
+        next.push({
+          rank: unique,
+          name,
+          points,
+          detail: detail || (previous ? previous.detail : ""),
+          photo: previous ? previous.photo : ""
+        });
       });
       if (!next.length) throw new Error("The prize list has no usable rows.");
       prizes.splice(0, prizes.length, ...next);
